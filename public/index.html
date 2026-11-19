@@ -4,13 +4,43 @@
 <head>
    <meta charset="UTF-8">
    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-   <title>Controle de Estoque</title>
+   <title>Loja Virtual - Controle de Estoque</title>
    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
 </head>
 
 <body>
    <main class="container">
-      <h1>Loja Virtual</h1>
+      <header>
+         <h1>Loja Virtual</h1>
+         <p>Sistema de Controle de Produtos e Estoque</p>
+      </header>
+
+      <summary>
+         <article>
+            <header><strong>Cadastrar Produto</strong></header>
+            <form id="form-cadastro">
+               <div class="grid">
+                  <label>
+                     Código do Produto (Inteiro)
+                     <input type="number" id="codigo" step="1" placeholder="Ex: 123" required>
+                  </label>
+                  <label>
+                     Preço (R$)
+                     <input type="number" id="preco" step="0.01" placeholder="Ex: 59.90" required>
+                  </label>
+               </div>
+               <button type="submit">Cadastrar Produto</button>
+            </form>
+
+            <footer>
+               <small>Resposta da API:</small>
+               <pre id="resultado">Aguardando envio...</pre>
+            </footer>
+         </article>
+      </summary>
+   </main>
+
+   <script src="/scripts/cadastro.js"></script>
    </main>
 </body>
 
