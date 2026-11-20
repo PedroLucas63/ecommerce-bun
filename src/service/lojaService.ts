@@ -1,8 +1,7 @@
 import { db } from '../db/database';
 import { DadosInvalidosError } from './errors/dadosInvalidosError';
 import { ProdutoJaExisteError } from './errors/produtoJaExisteError';
-import { Produto } from './models/produto';
-
+import { EstoqueProduto, Produto } from './models/produto';
 
 export function cadastrarProduto(codigo: number, preco: number): Produto {
    if (!Number.isInteger(codigo) || codigo <= 0) {
@@ -31,4 +30,26 @@ export function cadastrarProduto(codigo: number, preco: number): Produto {
       preco,
       estoque: 0
    }
+}
+
+export function reporEstoque(codigo: number, quantidade: number): EstoqueProduto | null {
+   if (!Number.isInteger(codigo) || codigo <= 0) {
+      throw new DadosInvalidosError("O código do produto deve ser um número inteiro positivo.");
+   }
+
+   if (!Number.isInteger(quantidade) || quantidade <= 0) {
+      throw new DadosInvalidosError("A quantidade do produto deve ser um número inteiro positivo.");
+   }
+
+   const produtoAtualizado = db
+      .query<{ codigo: number; estoque: number }, [number, number]>(
+         "UPDATE produtos SET estoque = estoque + ? WHERE codigo = ? RETURNING codigo, estoque"
+      )
+      .get(quantidade, codigo);
+
+   if (!produtoAtualizado) {
+      return null;
+   }
+
+   return produtoAtualizado;
 }
