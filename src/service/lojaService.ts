@@ -9,7 +9,7 @@ export function cadastrarProduto(codigo: number, preco: number): Produto {
       throw new DadosInvalidosError("O código do produto deve ser um número inteiro positivo.");
    }
 
-   if (typeof preco !== "number" || Number.isNaN(preco) || preco <= 0) {
+   if (typeof preco !== "number" || !Number.isFinite(preco) || preco <= 0) {
       throw new DadosInvalidosError("O preço do produto deve ser um número positivo.");
    }
 
