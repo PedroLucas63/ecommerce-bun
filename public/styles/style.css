@@ -1,0 +1,11 @@
+:root {
+   --spacing: 4px;
+}
+
+[class*="p-"] {
+   padding: calc(var(--spacing) * var(--p));
+}
+
+.p-2 {
+   --p: 2;
+}

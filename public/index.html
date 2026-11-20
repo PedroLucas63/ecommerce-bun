@@ -4,14 +4,53 @@
 <head>
    <meta charset="UTF-8">
    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-   <title>Controle de Estoque</title>
+   <title>Loja Virtual - Controle de Estoque</title>
+   <link rel="stylesheet" href="/styles/style.css">
    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
 </head>
 
 <body>
-   <main class="container">
+   <header class="container">
       <h1>Loja Virtual</h1>
+      <p>Sistema de Controle de Produtos e Estoque</p>
+   </header>
+
+   <main class="container">
+      <details>
+         <summary role="button" class="secondary">Cadastrar Produto</summary>
+
+         <form id="form-cadastro">
+            <div class="grid">
+               <label>
+                  Código do Produto (Inteiro)
+                  <input type="number" id="codigo" step="1" placeholder="Ex: 123" required>
+               </label>
+               <label>
+                  Preço (R$)
+                  <input type="number" id="preco" step="0.01" placeholder="Ex: 59.90" required>
+               </label>
+            </div>
+            <button type="submit">Cadastrar Produto</button>
+         </form>
+
+         <div>
+            <small>Resposta da API:</small>
+            <pre id="resultado" class="p-2">Aguardando envio...</pre>
+         </div>
+      </details>
    </main>
+
+   <footer class="container">
+      <p>&copy; 2026 Loja Virtual. Todos os direitos reservados.</p>
+      <p>
+         Feito por
+         <a href="https://github.com/GabrielSilva66" target="_blank" rel="noopener noreferrer">Gabriel Silva</a>
+         e
+         <a href="https://github.com/PedroLucas63" target="_blank" rel="noopener noreferrer">Pedro Lucas</a>.
+      </p>
+   </footer>
+
+   <script src="/scripts/cadastro.js"></script>
 </body>
 
 </html>

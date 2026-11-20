@@ -1,0 +1,6 @@
+import z from "zod";
+
+export const cadastrarProdutoSchema = z.object({
+   codigo: z.number().int().positive(),
+   preco: z.number().positive()
+})
