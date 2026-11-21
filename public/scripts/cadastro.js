@@ -1,5 +1,5 @@
 const form = document.getElementById("form-cadastro");
-const resultado = document.getElementById("resultado");
+const resultado = document.getElementById("resultado-cadastro");
 
 form.addEventListener("submit", async (e) => {
    e.preventDefault();
