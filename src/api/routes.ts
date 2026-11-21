@@ -1,7 +1,8 @@
 import { Hono, HonoRequest } from "hono";
 import { z } from "zod";
 import { cadastrarProdutoSchema } from "./schemas/cadastrarProdutoSchema";
-import { cadastrarProduto, consultarEstoque, diminuirEstoque, vendaProduto } from "../service/lojaService";
+import { entradaEstoqueSchema } from "./schemas/entradaEstoqueSchema";
+import { cadastrarProduto, consultarEstoque, reporEstoque, diminuirEstoque, vendaProduto } from "../service/lojaService";
 import { ProdutoJaExisteError } from "../service/errors/produtoJaExisteError";
 import { DadosInvalidosError } from "../service/errors/dadosInvalidosError";
 import { ProdutoNaoEncontradoError } from "../service/errors/produtoNaoEncontradoError";
@@ -56,23 +57,32 @@ lojaRoutes.put("/produto/:codigo/saida", async (c) => {
    return c.json(estoque, 200);
 });
 
+lojaRoutes.put("/produto/:codigo/entrada", async (c) => {
+   const codigo = Number(c.req.param("codigo"));
 
-// Tratamento centralizado de erros
-lojaRoutes.onError((error, c) => {
-   if (error instanceof DadosInvalidosError) {
-      return c.json({ erro: error.message }, 400);
+   let body: unknown;
+   try {
+      body = await c.req.json();
+   } catch {
+      return c.json({ erro: "Corpo da requisição JSON inválido." }, 400);
+   }
+   const validacao = entradaEstoqueSchema.safeParse(body);
+   if (!validacao.success) {
+      return c.json(
+         {
+            erro: "Dados inválidos.",
+            detalhes: z.treeifyError(validacao.error),
+         },
+         400
+      );
    }
 
-   if (error instanceof ProdutoNaoEncontradoError) {
-      return c.json({ erro: error.message }, 404);
+   const estoqueAtualizado = reporEstoque(codigo, validacao.data.quantidade);
+   if (!estoqueAtualizado) {
+      return c.json({ erro: `Produto com código ${codigo} não encontrado.` }, 404);
    }
 
-   if (error instanceof ProdutoJaExisteError) {
-      return c.json({ erro: error.message }, 409);
-   }
-
-   console.error("Erro interno:", error);
-   return c.json({ erro: "Erro interno no servidor." }, 500);
+   return c.json(estoqueAtualizado, 200);
 });
 
 // Validação de corpo com schema Zod:
@@ -92,3 +102,22 @@ async function validarCorpoComSchema<T>(request: HonoRequest, schema: z.ZodType<
 
    return validacao.data;
 }
+
+
+// Tratamento centralizado de erros
+lojaRoutes.onError((error, c) => {
+   if (error instanceof DadosInvalidosError) {
+      return c.json({ erro: error.message }, 400);
+   }
+
+   if (error instanceof ProdutoNaoEncontradoError) {
+      return c.json({ erro: error.message }, 404);
+   }
+
+   if (error instanceof ProdutoJaExisteError) {
+      return c.json({ erro: error.message }, 409);
+   }
+
+   console.error("Erro interno:", error);
+   return c.json({ erro: "Erro interno no servidor." }, 500);
+});
