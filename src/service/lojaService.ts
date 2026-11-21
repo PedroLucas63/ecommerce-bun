@@ -33,10 +33,6 @@ export function cadastrarProduto(codigo: number, preco: number): Produto {
 }
 
 export function reporEstoque(codigo: number, quantidade: number): EstoqueProduto | null {
-   if (!Number.isInteger(codigo) || codigo <= 0) {
-      throw new DadosInvalidosError("O código do produto deve ser um número inteiro positivo.");
-   }
-
    if (!Number.isInteger(quantidade) || quantidade <= 0) {
       throw new DadosInvalidosError("A quantidade do produto deve ser um número inteiro positivo.");
    }
@@ -52,4 +48,56 @@ export function reporEstoque(codigo: number, quantidade: number): EstoqueProduto
    }
 
    return produtoAtualizado;
+}
+
+export function consultarEstoque(codigo: number): EstoqueProduto | null {
+   if (!Number.isInteger(codigo) || codigo <= 0) {
+      throw new DadosInvalidosError("O código do produto deve ser um número inteiro positivo.");
+   }
+
+   const produto = db
+      .query<{ codigo: number; estoque: number }, [number]>(
+         "SELECT codigo, estoque FROM produtos WHERE codigo = ?"
+      )
+      .get(codigo);
+
+   if (!produto) {
+      return null;
+   }
+
+   return {
+      codigo: produto.codigo,
+      estoque: produto.estoque
+   };
+}
+
+export function diminuirEstoque(codigo: number, quantidade: number): EstoqueProduto | null {
+   if (!Number.isInteger(codigo) || codigo <= 0) {
+      throw new DadosInvalidosError("O código do produto deve ser um número inteiro positivo.");
+   }
+
+   if (!Number.isInteger(quantidade) || !Number.isFinite(quantidade) || quantidade <= 0) {
+      throw new DadosInvalidosError("A quantidade deve ser um número inteiro positivo.");
+   }
+
+   const produto = consultarEstoque(codigo);
+
+   if (!produto) {
+      return null;
+   }
+
+   if (produto.estoque < quantidade) {
+      throw new DadosInvalidosError("Não há estoque suficiente para a saída.");
+   }
+
+   const novoEstoque = produto.estoque - quantidade;
+   db.run(
+      "UPDATE produtos SET estoque = ? WHERE codigo = ?",
+      [novoEstoque, codigo]
+   );
+
+   return {
+      codigo: produto.codigo,
+      estoque: novoEstoque
+   };
 }
