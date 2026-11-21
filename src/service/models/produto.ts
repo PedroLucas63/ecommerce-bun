@@ -3,3 +3,8 @@ export interface Produto {
    preco: number
    estoque: number
 }
+
+export interface EstoqueProduto {
+   codigo: number
+   estoque: number
+}
