@@ -1,7 +1,6 @@
 import { Hono, HonoRequest } from "hono";
 import { z } from "zod";
 import { cadastrarProdutoSchema } from "./schemas/cadastrarProdutoSchema";
-import { entradaEstoqueSchema } from "./schemas/entradaEstoqueSchema";
 import { cadastrarProduto, consultarEstoque, reporEstoque, diminuirEstoque, vendaProduto } from "../service/lojaService";
 import { ProdutoJaExisteError } from "../service/errors/produtoJaExisteError";
 import { DadosInvalidosError } from "../service/errors/dadosInvalidosError";
@@ -58,26 +57,12 @@ lojaRoutes.put("/produto/:codigo/saida", async (c) => {
 });
 
 lojaRoutes.put("/produto/:codigo/entrada", async (c) => {
-   const codigo = Number(c.req.param("codigo"));
+   const codigoParam = c.req.param("codigo");
+   const codigo = Number(codigoParam);
 
-   let body: unknown;
-   try {
-      body = await c.req.json();
-   } catch {
-      return c.json({ erro: "Corpo da requisição JSON inválido." }, 400);
-   }
-   const validacao = entradaEstoqueSchema.safeParse(body);
-   if (!validacao.success) {
-      return c.json(
-         {
-            erro: "Dados inválidos.",
-            detalhes: z.treeifyError(validacao.error),
-         },
-         400
-      );
-   }
+   const data = await validarCorpoComSchema(c.req, atualizarEstoqueSchema);
 
-   const estoqueAtualizado = reporEstoque(codigo, validacao.data.quantidade);
+   const estoqueAtualizado = reporEstoque(codigo, data.quantidade);
    if (!estoqueAtualizado) {
       return c.json({ erro: `Produto com código ${codigo} não encontrado.` }, 404);
    }
