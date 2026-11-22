@@ -57,6 +57,29 @@
       </details>
 
       <details>
+         <summary role="button" class="secondary">Entrada de Estoque</summary>
+
+         <form id="form-entrada">
+            <div class="grid">
+               <label>
+                  Código do Produto (Inteiro)
+                  <input type="number" id="codigo-entrada" step="1" placeholder="Ex: 123" required>
+               </label>
+               <label>
+                  Quantidade a Adicionar (Inteiro)
+                  <input type="number" id="quantidade-entrada" step="1" placeholder="Ex: 10" required>
+               </label>
+            </div>
+            <button type="submit">Dar Entrada no Estoque</button>
+         </form>
+
+         <div>
+            <small>Resposta da API:</small>
+            <pre id="resultado-entrada" class="p-2">Aguardando envio...</pre>
+         </div>
+      </details>
+
+      <details>
          <summary role="button" class="secondary">Saída de Estoque</summary>
 
          <form id="form-saida-estoque">
@@ -104,29 +127,6 @@
          <div>
             <small>Resposta da API:</small>
             <pre id="resultado-venda" class="p-2">Aguardando envio...</pre>
-         </div>
-      </details>
-
-      <details>
-         <summary role="button" class="secondary">Entrada de Estoque</summary>
-
-         <form id="form-entrada">
-            <div class="grid">
-               <label>
-                  Código do Produto (Inteiro)
-                  <input type="number" id="codigo-entrada" step="1" placeholder="Ex: 123" required>
-               </label>
-               <label>
-                  Quantidade a Adicionar (Inteiro)
-                  <input type="number" id="quantidade-entrada" step="1" placeholder="Ex: 10" required>
-               </label>
-            </div>
-            <button type="submit">Dar Entrada no Estoque</button>
-         </form>
-
-         <div>
-            <small>Resposta da API:</small>
-            <pre id="resultado-entrada" class="p-2">Aguardando envio...</pre>
          </div>
       </details>
    </main>

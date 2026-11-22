@@ -5,13 +5,8 @@ import { ProdutoNaoEncontradoError } from './errors/produtoNaoEncontradoError';
 import { EstoqueProduto, Item, ItemVenda, Produto, VendaProduto } from './models/produto';
 
 export function cadastrarProduto(codigo: number, preco: number): Produto {
-   if (!Number.isInteger(codigo) || codigo <= 0) {
-      throw new DadosInvalidosError("O código do produto deve ser um número inteiro positivo.");
-   }
-
-   if (typeof preco !== "number" || !Number.isFinite(preco) || preco <= 0) {
-      throw new DadosInvalidosError("O preço do produto deve ser um número positivo.");
-   }
+   garantirCodigoValido(codigo);
+   garantirPrecoValido(preco);
 
    const existente = db
       .query("SELECT codigo FROM produtos WHERE codigo = ?")
@@ -39,13 +34,7 @@ export function vendaProduto(itens: Item[]): VendaProduto {
    }
 
    for (const item of itens) {
-      if (!item || !Number.isInteger(item.codigo) || item.codigo <= 0) {
-         throw new DadosInvalidosError("O código do produto deve ser um número inteiro positivo.");
-      }
-
-      if (!Number.isInteger(item.quantidade) || !Number.isFinite(item.quantidade) || item.quantidade <= 0) {
-         throw new DadosInvalidosError("A quantidade deve ser um número inteiro positivo.");
-      }
+      garantirItemValido(item);
    }
 
    const executarVenda = db.transaction((itensVenda: Item[]): VendaProduto => {
@@ -116,9 +105,8 @@ export function vendaProduto(itens: Item[]): VendaProduto {
 
 
 export function reporEstoque(codigo: number, quantidade: number): EstoqueProduto | null {
-   if (!Number.isInteger(quantidade) || quantidade <= 0) {
-      throw new DadosInvalidosError("A quantidade do produto deve ser um número inteiro positivo.");
-   }
+   garantirCodigoValido(codigo);
+   garantirQuantidadeValida(quantidade);
 
    const produtoAtualizado = db
       .query<{ codigo: number; estoque: number }, [number, number]>(
@@ -134,9 +122,7 @@ export function reporEstoque(codigo: number, quantidade: number): EstoqueProduto
 }
 
 export function consultarEstoque(codigo: number): EstoqueProduto | null {
-   if (!Number.isInteger(codigo) || codigo <= 0) {
-      throw new DadosInvalidosError("O código do produto deve ser um número inteiro positivo.");
-   }
+   garantirCodigoValido(codigo);
 
    const produto = db
       .query<{ codigo: number; estoque: number }, [number]>(
@@ -155,13 +141,8 @@ export function consultarEstoque(codigo: number): EstoqueProduto | null {
 }
 
 export function diminuirEstoque(codigo: number, quantidade: number): EstoqueProduto | null {
-   if (!Number.isInteger(codigo) || codigo <= 0) {
-      throw new DadosInvalidosError("O código do produto deve ser um número inteiro positivo.");
-   }
-
-   if (!Number.isInteger(quantidade) || !Number.isFinite(quantidade) || quantidade <= 0) {
-      throw new DadosInvalidosError("A quantidade deve ser um número inteiro positivo.");
-   }
+   garantirCodigoValido(codigo);
+   garantirQuantidadeValida(quantidade);
 
    const produto = consultarEstoque(codigo);
 
@@ -183,4 +164,32 @@ export function diminuirEstoque(codigo: number, quantidade: number): EstoqueProd
       codigo: produto.codigo,
       estoque: novoEstoque
    };
+}
+
+// Validações de entrada de dados
+function garantirCodigoValido(codigo: number): void {
+   if (!Number.isInteger(codigo) || codigo <= 0) {
+      throw new DadosInvalidosError("O código do produto deve ser um número inteiro positivo.");
+   }
+}
+
+function garantirPrecoValido(preco: number): void {
+   if (typeof preco !== "number" || !Number.isFinite(preco) || preco <= 0) {
+      throw new DadosInvalidosError("O preço do produto deve ser um número positivo.");
+   }
+}
+
+function garantirQuantidadeValida(quantidade: number): void {
+   if (!Number.isInteger(quantidade) || !Number.isFinite(quantidade) || quantidade <= 0) {
+      throw new DadosInvalidosError("A quantidade do produto deve ser um número inteiro positivo.");
+   }
+}
+
+function garantirItemValido(item: Item): void {
+   if (!item || typeof item !== "object") {
+      throw new DadosInvalidosError("Cada item da venda deve ser um objeto válido.");
+   }
+
+   garantirCodigoValido(item.codigo);
+   garantirQuantidadeValida(item.quantidade);
 }
