@@ -80,6 +80,34 @@
       </details>
 
       <details>
+         <summary role="button" class="secondary">Venda</summary>
+
+         <form id="form-venda">
+            <div id="itens-venda-container">
+               <div class="grid item-venda-row">
+                  <label>
+                     Código do Produto (Inteiro)
+                     <input type="number" class="codigo-venda" step="1" placeholder="Ex: 123" required>
+                  </label>
+                  <label>
+                     Quantidade (Inteiro)
+                     <input type="number" class="quantidade-venda" step="1" placeholder="Ex: 2" required>
+                  </label>
+               </div>
+            </div>
+            <div class="grid">
+               <button type="button" id="btn-adicionar-item-venda" class="outline">+ Adicionar Item</button>
+               <button type="submit">Realizar Venda</button>
+            </div>
+         </form>
+
+         <div>
+            <small>Resposta da API:</small>
+            <pre id="resultado-venda" class="p-2">Aguardando envio...</pre>
+         </div>
+      </details>
+
+      <details>
          <summary role="button" class="secondary">Entrada de Estoque</summary>
 
          <form id="form-entrada">
@@ -117,6 +145,7 @@
    <script src="/scripts/consulta-estoque.js"></script>
    <script src="/scripts/entrada-estoque.js"></script>
    <script src="/scripts/saida-estoque.js"></script>
+   <script src="/scripts/venda.js"></script>
 </body>
 
 </html>
