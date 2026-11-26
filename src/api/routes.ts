@@ -95,17 +95,22 @@ async function validarCorpoComSchema<T>(request: HonoRequest, schema: z.ZodType<
       throw new DadosInvalidosError("Corpo da requisição JSON inválido.");
    }
 
-   const validacao = schema.safeParse(body);
-   if (!validacao.success) {
-      throw new DadosInvalidosError("Dados inválidos: " + validacao.error.message);
-   }
-
-   return validacao.data;
+   return schema.parse(body);
 }
 
 
 // Tratamento centralizado de erros
 lojaRoutes.onError((error, c) => {
+   if (error instanceof z.ZodError) {
+      return c.json(
+         {
+            erro: "Dados inválidos.",
+            detalhes: z.treeifyError(error),
+         },
+         400
+      );
+   }
+
    if (error instanceof DadosInvalidosError) {
       return c.json({ erro: error.message }, 400);
    }
