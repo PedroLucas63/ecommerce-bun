@@ -35,6 +35,7 @@ export function cadastrarProduto(codigo: number, preco: number): Produto {
 }
 
 export function reporEstoque(codigo: number, quantidade: number): EstoqueProduto | null {
+   validarCodigo(codigo);
    validarQuantidade(quantidade, "A quantidade do produto deve ser um número inteiro positivo.");
 
    const produtoAtualizado = db
