@@ -1,0 +1,44 @@
+import { DadosInvalidosError } from "../errors/dadosInvalidosError";
+import { Item } from "../models/produto";
+
+export function validarCodigo(codigo: number): void {
+   if (!Number.isInteger(codigo) || codigo <= 0) {
+      throw new DadosInvalidosError("O código do produto deve ser um número inteiro positivo.");
+   }
+}
+
+export function validarPreco(preco: number): void {
+   if (typeof preco !== "number" || !Number.isFinite(preco) || preco <= 0) {
+      throw new DadosInvalidosError("O preço do produto deve ser um número positivo.");
+   }
+}
+
+export function validarQuantidade(
+   quantidade: number,
+   mensagem = "A quantidade deve ser um número inteiro positivo."
+): void {
+   if (!Number.isInteger(quantidade) || !Number.isFinite(quantidade) || quantidade <= 0) {
+      throw new DadosInvalidosError(mensagem);
+   }
+}
+
+export function validarEAgruparItensVenda(itens: Item[]): Map<number, number> {
+   if (!Array.isArray(itens) || itens.length === 0) {
+      throw new DadosInvalidosError("A lista de itens da venda não pode ser vazia.");
+   }
+
+   const itensAgrupados = new Map<number, number>();
+
+   for (const item of itens) {
+      if (!item) {
+         throw new DadosInvalidosError("O código do produto deve ser um número inteiro positivo.");
+      }
+
+      validarCodigo(item.codigo);
+      validarQuantidade(item.quantidade);
+
+      itensAgrupados.set(item.codigo, (itensAgrupados.get(item.codigo) ?? 0) + item.quantidade);
+   }
+
+   return itensAgrupados;
+}
