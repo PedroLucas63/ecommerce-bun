@@ -10,7 +10,6 @@ import {
    validarQuantidade
 } from './validators/lojaValidator';
 
-
 export function cadastrarProduto(codigo: number, preco: number): Produto {
    validarCodigo(codigo);
    validarPreco(preco);
