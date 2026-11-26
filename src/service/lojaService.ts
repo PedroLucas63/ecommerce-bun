@@ -71,8 +71,6 @@ export function consultarEstoque(codigo: number): EstoqueProduto | null {
 }
 
 export function diminuirEstoque(codigo: number, quantidade: number): EstoqueProduto | null {
-   validarCodigo(codigo);
-   validarQuantidade(quantidade);
 
    const produto = consultarEstoque(codigo);
 
