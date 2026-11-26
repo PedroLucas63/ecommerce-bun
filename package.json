@@ -1,7 +1,8 @@
 {
   "name": "ecommerce-bun",
   "scripts": {
-    "dev": "bun run --hot src/index.ts"
+    "dev": "bun run --hot src/index.ts",
+    "build": "bun check && bun build --compile src/index.ts --outfile dist/ecommerce-bun"
   },
   "dependencies": {
     "@hono/bun": "^1.0.1",
