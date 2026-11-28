@@ -13,6 +13,10 @@ formEstoque.addEventListener("submit", async (e) => {
 
       const data = await response.json();
       resultadoEstoque.textContent = `HTTP ${response.status} ${response.statusText}\n${JSON.stringify(data, null, 2)}`;
+
+      if (response.status === 200) {
+         formEstoque.reset();
+      }
    } catch (err) {
       resultadoEstoque.textContent = `Erro de conexão com a API: ${err.message}`;
    }
