@@ -80,9 +80,9 @@ export function diminuirEstoque(codigo: number, quantidade: number): EstoqueProd
       return null;
    }
 
-   if (produto.estoque < quantidade) {
+   /* if (produto.estoque < quantidade) {
       throw new DadosInvalidosError("Não há estoque suficiente para a saída.");
-   }
+   } */ // BUG: Deveria lançar um erro se a quantidade for maior que o estoque
 
    const novoEstoque = produto.estoque - quantidade;
    db.run(
