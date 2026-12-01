@@ -3,6 +3,7 @@ import { z } from "zod";
 import { cadastrarProdutoSchema } from "./schemas/cadastrarProdutoSchema";
 import { cadastrarProduto, consultarEstoque, consultarProduto, reporEstoque, diminuirEstoque, vendaProduto } from "../service/lojaService";
 import { ProdutoJaExisteError } from "../service/errors/produtoJaExisteError";
+import { EstoqueInsuficienteError } from "../service/errors/estoqueInsuficienteError";
 import { DadosInvalidosError } from "../service/errors/dadosInvalidosError";
 import { ProdutoNaoEncontradoError } from "../service/errors/produtoNaoEncontradoError";
 import { atualizarEstoqueSchema } from "./schemas/atualizarEstoqueSchema";
@@ -118,6 +119,10 @@ lojaRoutes.onError((error, c) => {
    }
 
    if (error instanceof ProdutoJaExisteError) {
+      return c.json({ erro: error.message }, 409);
+   }
+
+   if (error instanceof EstoqueInsuficienteError) {
       return c.json({ erro: error.message }, 409);
    }
 

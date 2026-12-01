@@ -1,6 +1,7 @@
 import { expect, test, describe, beforeEach } from "bun:test";
 import { cadastrarProduto, consultarEstoque, consultarProduto, diminuirEstoque, reporEstoque, vendaProduto } from "../../src/service/lojaService";
 import { DadosInvalidosError } from "../../src/service/errors/dadosInvalidosError";
+import { EstoqueInsuficienteError } from "../../src/service/errors/estoqueInsuficienteError";
 import { ProdutoJaExisteError } from "../../src/service/errors/produtoJaExisteError";
 import { ProdutoNaoEncontradoError } from "../../src/service/errors/produtoNaoEncontradoError";
 import { EstoqueProduto, Produto, ProdutoDestaque, VendaProduto } from "../../src/service/models/produto";
@@ -114,12 +115,14 @@ describe("diminuirEstoque", () => {
       expect(resultado).toEqual(null);
    });
 
-   /* test("quantidade maior do que o estoque", () => {
+   test("quantidade maior do que o estoque", () => {
       cadastrarProduto(1, 10.0);
-      expect(() => diminuirEstoque(1, 5)).toThrow(DadosInvalidosError);
+      expect(() => diminuirEstoque(1, 5)).toThrow(new EstoqueInsuficienteError(1));
+      expect(consultarEstoque(1)).toEqual({ codigo: 1, estoque: 0 });
       reporEstoque(1, 10);
-      expect(() => diminuirEstoque(1, 11)).toThrow(DadosInvalidosError);
-   }); */ // BUG: Falta lançar um erro se a quantidade for maior do que o estoque
+      expect(() => diminuirEstoque(1, 11)).toThrow(new EstoqueInsuficienteError(1));
+      expect(consultarEstoque(1)).toEqual({ codigo: 1, estoque: 10 });
+   });
 
    test.each([[20, 20], [20, 19], [20, 5]])("estoque: %p, quantidade: %p, tudo correto", (estoque, quantidade) => {
       const esperado: EstoqueProduto = {
@@ -211,8 +214,14 @@ describe("vendaProduto", () => {
    });
 
    test("estoque insuficiente", () => {
-      expect(() => vendaProduto([{ codigo: 3, quantidade: 1 }])).toThrow(DadosInvalidosError);
-      expect(() => vendaProduto([{ codigo: 1, quantidade: 11 }])).toThrow(DadosInvalidosError);
+      expect(() => vendaProduto([{ codigo: 3, quantidade: 1 }])).toThrow(
+         new EstoqueInsuficienteError(3)
+      );
+      expect(() => vendaProduto([{ codigo: 1, quantidade: 11 }])).toThrow(
+         new EstoqueInsuficienteError(1)
+      );
+      expect(consultarEstoque(3)).toEqual({ codigo: 3, estoque: 0 });
+      expect(consultarEstoque(1)).toEqual({ codigo: 1, estoque: 10 });
    });
 
    test("estoque insuficiente considerando itens repetidos agrupados", () => {
@@ -221,7 +230,7 @@ describe("vendaProduto", () => {
             { codigo: 1, quantidade: 6 },
             { codigo: 1, quantidade: 5 }
          ])
-      ).toThrow(DadosInvalidosError);
+      ).toThrow(new EstoqueInsuficienteError(1));
       expect(consultarEstoque(1)).toEqual({ codigo: 1, estoque: 10 });
    });
 
@@ -242,7 +251,7 @@ describe("vendaProduto", () => {
             { codigo: 1, quantidade: 5 },
             { codigo: 2, quantidade: 6 }
          ])
-      ).toThrow(DadosInvalidosError);
+      ).toThrow(new EstoqueInsuficienteError(2));
 
       expect(consultarEstoque(1)).toEqual({ codigo: 1, estoque: 10 });
       expect(consultarEstoque(2)).toEqual({ codigo: 2, estoque: 5 });

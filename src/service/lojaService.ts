@@ -1,5 +1,5 @@
 import { db } from '../db/database';
-import { DadosInvalidosError } from './errors/dadosInvalidosError';
+import { EstoqueInsuficienteError } from './errors/estoqueInsuficienteError';
 import { ProdutoJaExisteError } from './errors/produtoJaExisteError';
 import { ProdutoNaoEncontradoError } from './errors/produtoNaoEncontradoError';
 import { EstoqueProduto, Item, ItemVenda, Produto, ProdutoDestaque, VendaProduto } from './models/produto';
@@ -128,9 +128,9 @@ export function diminuirEstoque(codigo: number, quantidade: number): EstoqueProd
       return null;
    }
 
-   /* if (produto.estoque < quantidade) {
-      throw new DadosInvalidosError("Não há estoque suficiente para a saída.");
-   } */ // BUG: Deveria lançar um erro se a quantidade for maior que o estoque
+   if (produto.estoque < quantidade) {
+      throw new EstoqueInsuficienteError(codigo);
+   }
 
    const novoEstoque = produto.estoque - quantidade;
    db.run(
@@ -197,9 +197,7 @@ function processarItem(produto: ProdutoRow | undefined, codigo: number, quantida
    }
 
    if (produto.estoque < quantidade) {
-      throw new DadosInvalidosError(
-         `Não há estoque suficiente para o produto de código ${codigo}.`
-      );
+      throw new EstoqueInsuficienteError(codigo);
    }
 
    const itemVenda: ItemVenda = {
