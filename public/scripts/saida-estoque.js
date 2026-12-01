@@ -18,6 +18,10 @@ formSaida.addEventListener("submit", async (e) => {
 
       const data = await response.json();
       resultadoSaida.textContent = `HTTP ${response.status} ${response.statusText}\n${JSON.stringify(data, null, 2)}`;
+
+      if (response.status === 200) {
+         formSaida.reset();
+      }
    } catch (err) {
       resultadoSaida.textContent = `Erro de conexão com a API: ${err.message}`;
    }

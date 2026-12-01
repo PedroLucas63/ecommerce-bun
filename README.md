@@ -48,28 +48,77 @@ git config gitflow.branch.release.tagprefix v
 git config gitflow.branch.hotfix.tag true
 ```
 
-### Hook `post-flow-release-start`
+### Hooks de Release (`pre-flow-release-start`, `post-flow-release-start` e `post-commit`)
 
-Como os arquivos dentro de `.git/hooks/` não são versionados pelo Git, crie o hook `.git/hooks/post-flow-release-start` localmente para gerar automaticamente a tag de baseline `rc-<versão>` ao iniciar uma release:
+Como os arquivos dentro de `.git/hooks/` não são versionados pelo Git, crie os hooks abaixo localmente para garantir o padrão `release/<X.Y>` e gerar automaticamente as tags `rc-<X.Y>.0` (no início da release) e `rc-<X.Y>.Z` (a cada novo commit na branch de release):
 
 ```sh
+cat << 'EOF' > .git/hooks/pre-flow-release-start
+#!/bin/sh
+VERSION=${1#release/}
+
+if ! echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+$'; then
+  echo "Erro: A branch de release deve estar no formato release/<X.Y> (ex.: git flow release start 2.3)." >&2
+  exit 1
+fi
+EOF
+
 cat << 'EOF' > .git/hooks/post-flow-release-start
 #!/bin/sh
 VERSION=${1:-$(git symbolic-ref --short HEAD | sed 's|^release/||')}
-TAG_NAME="rc-$VERSION"
+VERSION=${VERSION#release/}
+
+if ! echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+$'; then
+  echo "Erro: A versão da release ('$VERSION') deve estar no formato X.Y (ex.: 2.3)." >&2
+  exit 1
+fi
+
+TAG_NAME="rc-$VERSION.0"
 
 git tag -a "$TAG_NAME" -m "Baseline $TAG_NAME"
 echo "Tag '$TAG_NAME' criada."
 EOF
 
-chmod +x .git/hooks/post-flow-release-start
+cat << 'EOF' > .git/hooks/post-commit
+#!/bin/sh
+BRANCH=$(git symbolic-ref --short HEAD 2>/dev/null) || exit 0
+
+case "$BRANCH" in
+  release/*) ;;
+  *) exit 0 ;;
+esac
+
+VERSION=${BRANCH#release/}
+if ! echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+$'; then
+  echo "Aviso: Branch '$BRANCH' não segue o formato release/<X.Y>; tag rc não criada." >&2
+  exit 0
+fi
+
+BASE_TAG="rc-$VERSION.0"
+if ! git rev-parse -q --verify "refs/tags/$BASE_TAG" >/dev/null; then
+  echo "Aviso: Tag base '$BASE_TAG' não encontrada; tag rc não criada." >&2
+  exit 0
+fi
+
+COMMIT_COUNT=$(git rev-list --count "$BASE_TAG..HEAD")
+if [ "$COMMIT_COUNT" -le 0 ]; then
+  exit 0
+fi
+
+TAG_NAME="rc-$VERSION.$COMMIT_COUNT"
+git tag -f -a "$TAG_NAME" -m "Release Candidate $TAG_NAME"
+echo "Tag '$TAG_NAME' criada."
+EOF
+
+chmod +x .git/hooks/pre-flow-release-start .git/hooks/post-flow-release-start .git/hooks/post-commit
 ```
 
 ---
 
 ## Uso do `git-flow-next`
 
-> Como todas as configurações `*.finish.keep` estão como `true`, as branches locais não são removidas automaticamente ao executar `finish`.
+> **Importante:** O comando `git flow ... finish` **não deve ser utilizado**, pois o servidor remoto não aceita commits/pushes diretos nas branches `main` e `develop`.
+> Em vez de usar `finish`, envie a branch (e eventuais tags) para o remoto e abra um Pull Request utilizando o GitHub CLI (`gh`).
 
 ### Feature (a partir de `develop`)
 
@@ -80,10 +129,11 @@ git flow feature start <nome-da-feature>
 # Exemplo: git flow feature start cadastrar-produto
 ```
 
-- Finalizar uma feature (faz merge em `develop` e mantém a branch `feature/<nome-da-feature>`):
+- Enviar a branch e abrir PR para `develop`:
 
 ```sh
-git flow feature finish <nome-da-feature>
+git push -u origin feature/<nome-da-feature>
+gh pr create --base develop
 ```
 
 ### Bugfix (a partir de `develop`)
@@ -94,27 +144,31 @@ git flow feature finish <nome-da-feature>
 git flow bugfix start <nome-do-bugfix>
 ```
 
-- Finalizar um bugfix (faz merge em `develop`):
+- Enviar a branch e abrir PR para `develop`:
 
 ```sh
-git flow bugfix finish <nome-do-bugfix>
+git push -u origin bugfix/<nome-do-bugfix>
+gh pr create --base develop
 ```
 
 ### Release (a partir de `develop` para `main` e `develop`)
 
-- Iniciar uma release (**sem** o `v` no prefixo da versão, pois o `tagprefix` `v` é aplicado automaticamente apenas na tag final):
+- Iniciar uma release sempre no formato `<X.Y>` (ex.: `2.3`, criando a branch `release/2.3`):
 
 ```sh
-git flow release start <versao>
-# Exemplo: git flow release start 1.0.0
+git flow release start <X.Y>
+# Exemplo: git flow release start 2.3
 ```
 
-  Ao iniciar a release, o hook `post-flow-release-start` cria automaticamente a tag anotada `rc-<versao>` (ex.: `rc-1.0.0`).
+  - Ao iniciar a release, o hook `pre-flow-release-start` valida o formato `<X.Y>` e o `post-flow-release-start` cria automaticamente a tag anotada `rc-<X.Y>.0` (ex.: `rc-2.3.0`).
+  - Após cada commit na branch `release/<X.Y>`, o hook `post-commit` cria automaticamente a tag `rc-<X.Y>.Z`, onde `Z` é o número de commits após `rc-<X.Y>.0` (ex.: no 10º commit da release `2.3`, é criada a tag `rc-2.3.10`).
 
-- Finalizar uma release (faz merge em `main` e `develop` e cria a tag `v<versao>`, ex.: `v1.0.0`):
+- Enviar a branch, as tags de RC e abrir os PRs para `main` e `develop` (não usar `git flow release finish`):
 
 ```sh
-git flow release finish <versao>
+git push -u origin release/<X.Y> --follow-tags
+gh pr create --base main
+gh pr create --base develop
 ```
 
 ### Hotfix (a partir de `main`)
@@ -126,8 +180,10 @@ git flow hotfix start <versao>
 # Exemplo: git flow hotfix start 1.0.1
 ```
 
-- Finalizar um hotfix (faz merge em `main` e `develop` e gera a tag da versão):
+- Enviar a branch e abrir os PRs para `main` e `develop` (não usar `git flow hotfix finish`):
 
 ```sh
-git flow hotfix finish <versao>
+git push -u origin hotfix/<versao>
+gh pr create --base main
+gh pr create --base develop
 ```
