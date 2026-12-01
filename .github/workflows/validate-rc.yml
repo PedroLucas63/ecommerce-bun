@@ -38,12 +38,12 @@ jobs:
         run: bun install --frozen-lockfile
       
       - name: Run linter
-        run: bun lint > lint-results.txt || true
+        run: bun lint > quality-${{ github.ref_name }}.txt 2>&1 || true
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
-          name: lint-results
-          path: lint-results.txt
+          name: quality-${{ github.ref_name }}
+          path: quality-${{ github.ref_name }}.txt
 
       - name: Build project
         run: bun run build
