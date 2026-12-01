@@ -4,6 +4,10 @@ export interface Produto {
    estoque: number
 }
 
+export interface ProdutoDestaque extends Produto {
+   pontos: number
+}
+
 export interface EstoqueProduto {
    codigo: number
    estoque: number
@@ -19,6 +23,7 @@ export interface ItemVenda {
    quantidade: number
    subtotal: number
    estoque: number
+   pontos?: number
 }
 
 export interface VendaProduto {

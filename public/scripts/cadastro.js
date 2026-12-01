@@ -7,6 +7,7 @@ form.addEventListener("submit", async (e) => {
    const payload = {
       codigo: Number(document.getElementById("codigo").value),
       preco: Number(document.getElementById("preco").value),
+      destaque: document.getElementById("destaque").checked,
    };
 
    try {

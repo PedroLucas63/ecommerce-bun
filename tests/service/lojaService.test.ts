@@ -1,9 +1,9 @@
 import { expect, test, describe, beforeEach } from "bun:test";
-import { cadastrarProduto, consultarEstoque, diminuirEstoque, reporEstoque, vendaProduto } from "../../src/service/lojaService";
+import { cadastrarProduto, consultarEstoque, consultarProduto, diminuirEstoque, reporEstoque, vendaProduto } from "../../src/service/lojaService";
 import { DadosInvalidosError } from "../../src/service/errors/dadosInvalidosError";
 import { ProdutoJaExisteError } from "../../src/service/errors/produtoJaExisteError";
 import { ProdutoNaoEncontradoError } from "../../src/service/errors/produtoNaoEncontradoError";
-import { EstoqueProduto, Produto, VendaProduto } from "../../src/service/models/produto";
+import { EstoqueProduto, Produto, ProdutoDestaque, VendaProduto } from "../../src/service/models/produto";
 import { db } from "../../src/db/database";
 
 function limparMemoria() {
@@ -337,5 +337,95 @@ describe("vendaProduto", () => {
       expect(resultado).toEqual(esperado);
       expect(consultarEstoque(1)).toEqual({ codigo: 1, estoque: 5 });
       expect(consultarEstoque(2)).toEqual({ codigo: 2, estoque: 4 });
+   });
+});
+
+
+describe("Produto Destaque", () => {
+   beforeEach(limparMemoria);
+
+   test("produto destaque começa com 10 pontos de pontos", () => {
+      const esperado: ProdutoDestaque = {
+         codigo: 1,
+         preco: 25.0,
+         estoque: 0,
+         pontos: 10
+      };
+
+      const resultado = cadastrarProduto(1, 25.0, true);
+      expect(resultado).toEqual(esperado);
+      expect(consultarProduto(1)).toEqual(esperado);
+   });
+
+   test("venda de menos de 10 unidades não altera pontos", () => {
+      cadastrarProduto(1, 10.0, true);
+      reporEstoque(1, 20);
+
+      const venda = vendaProduto([{ codigo: 1, quantidade: 9 }]);
+      expect(venda.itens[0]?.pontos).toBe(10);
+      expect(consultarProduto(1)).toEqual({
+         codigo: 1,
+         preco: 10.0,
+         estoque: 11,
+         pontos: 10
+      });
+   });
+
+   test("venda de 54 unidades ganha 5 pontos de pontos", () => {
+      cadastrarProduto(1, 10.0, true);
+      reporEstoque(1, 60);
+
+      const venda = vendaProduto([{ codigo: 1, quantidade: 54 }]);
+      expect(venda.itens[0]).toEqual({
+         codigo: 1,
+         quantidade: 54,
+         subtotal: 540.0,
+         estoque: 6,
+         pontos: 15
+      });
+      expect(consultarProduto(1)).toEqual({
+         codigo: 1,
+         preco: 10.0,
+         estoque: 6,
+         pontos: 15
+      });
+   });
+
+   test("múltiplas vendas acumulam pontos de pontos corretamente", () => {
+      cadastrarProduto(1, 10.0, true);
+      reporEstoque(1, 100);
+
+      vendaProduto([{ codigo: 1, quantidade: 10 }]);
+      expect((consultarProduto(1) as ProdutoDestaque).pontos).toBe(11);
+
+      vendaProduto([{ codigo: 1, quantidade: 25 }]);
+      expect((consultarProduto(1) as ProdutoDestaque).pontos).toBe(13);
+   });
+
+   test("itens repetidos na mesma venda são somados antes do cálculo de pontos", () => {
+      cadastrarProduto(1, 10.0, true);
+      reporEstoque(1, 20);
+
+      const venda = vendaProduto([
+         { codigo: 1, quantidade: 6 },
+         { codigo: 1, quantidade: 4 }
+      ]);
+
+      expect(venda.itens[0]?.pontos).toBe(11);
+      expect((consultarProduto(1) as ProdutoDestaque).pontos).toBe(11);
+   });
+
+   test("venda com erro não altera pontos do produto destaque", () => {
+      cadastrarProduto(1, 10.0, true);
+      reporEstoque(1, 20);
+
+      expect(() =>
+         vendaProduto([
+            { codigo: 1, quantidade: 10 },
+            { codigo: 99, quantidade: 1 }
+         ])
+      ).toThrow(ProdutoNaoEncontradoError);
+
+      expect((consultarProduto(1) as ProdutoDestaque).pontos).toBe(10);
    });
 });
