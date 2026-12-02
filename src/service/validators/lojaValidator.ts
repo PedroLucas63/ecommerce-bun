@@ -8,8 +8,8 @@ export function validarCodigo(codigo: number): void {
 }
 
 export function validarPreco(preco: number): void {
-   if (typeof preco !== "number" || !Number.isFinite(preco)) { // BUG: Deveria ter preco >= 0
-      throw new DadosInvalidosError("O preço do produto deve ser um número positivo.");
+   if (typeof preco !== "number" || !Number.isFinite(preco) || preco < 0) {
+      throw new DadosInvalidosError("O preço do produto deve ser um número não negativo.");
    }
 }
 
@@ -17,7 +17,7 @@ export function validarQuantidade(
    quantidade: number,
    mensagem = "A quantidade deve ser um número inteiro positivo."
 ): void {
-   if (!Number.isInteger(quantidade) || !Number.isFinite(quantidade)) { // BUG: Deveria ter quantidade > 0 (isInteger já retorna false para números não finitos [remover esse teste])
+   if (!Number.isInteger(quantidade) || quantidade <= 0) {
       throw new DadosInvalidosError(mensagem);
    }
 }
