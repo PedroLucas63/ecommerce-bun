@@ -51,14 +51,30 @@ describe("cadastrarProduto", () => {
       expect(resultado).toEqual(esperado);
    });
 
-   test.each([TipoProduto.NORMAL, TipoProduto.DESTAQUE, TipoProduto.IMPORTADO])(
+   test.each([TipoProduto.NORMAL, TipoProduto.IMPORTADO])(
       "cadastro com tipo explícito: %p",
       (tipo) => {
          const esperado: Produto = {
             codigo: 1,
             preco: 50.0,
             estoque: 0,
-            tipo
+            tipo,
+         };
+
+         const resultado = cadastrarProduto(1, 50.0, tipo);
+         expect(resultado).toEqual(esperado);
+      }
+   );
+
+   test.each([TipoProduto.DESTAQUE])(
+      "cadastro com tipo explícito: %p",
+      (tipo) => {
+         const esperado: ProdutoDestaque = {
+            codigo: 1,
+            preco: 50.0,
+            estoque: 0,
+            tipo,
+            pontos: 10
          };
 
          const resultado = cadastrarProduto(1, 50.0, tipo);
