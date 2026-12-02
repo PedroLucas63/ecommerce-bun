@@ -29,6 +29,14 @@
                   Preço (R$)
                   <input type="number" id="preco" step="0.01" placeholder="Ex: 59.90" required>
                </label>
+               <label>
+                  Tipo do Produto
+                  <select id="tipo">
+                     <option value="NORMAL" selected>Normal</option>
+                     <option value="DESTAQUE">Destaque</option>
+                     <option value="IMPORTADO">Importado</option>
+                  </select>
+               </label>
             </div>
             <button type="submit">Cadastrar Produto</button>
          </form>
@@ -129,6 +137,23 @@
             <pre id="resultado-venda" class="p-2">Aguardando envio...</pre>
          </div>
       </details>
+
+      <details>
+         <summary role="button" class="secondary">Reajustar Preço (Importados)</summary>
+
+         <form id="form-reajuste">
+            <label>
+               Taxa de Reajuste (%)
+               <input type="number" id="taxa-reajuste" step="0.01" placeholder="Ex: 10.5" required>
+            </label>
+            <button type="submit">Aplicar Reajuste</button>
+         </form>
+
+         <div>
+            <small>Resposta da API:</small>
+            <pre id="resultado-reajuste" class="p-2">Aguardando envio...</pre>
+         </div>
+      </details>
    </main>
 
    <footer class="container">
@@ -146,6 +171,7 @@
    <script src="/scripts/entrada-estoque.js"></script>
    <script src="/scripts/saida-estoque.js"></script>
    <script src="/scripts/venda.js"></script>
+   <script src="/scripts/reajuste.js"></script>
 </body>
 
 </html>
