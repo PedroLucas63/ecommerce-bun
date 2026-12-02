@@ -1,10 +1,10 @@
 import { expect, test, describe, beforeEach } from "bun:test";
-import { cadastrarProduto, consultarEstoque, diminuirEstoque, reporEstoque, vendaProduto } from "../../src/service/lojaService";
+import { cadastrarProduto, consultarEstoque, diminuirEstoque, reajustarImportados, reporEstoque, vendaProduto } from "../../src/service/lojaService";
 import { DadosInvalidosError } from "../../src/service/errors/dadosInvalidosError";
 import { EstoqueInsuficienteError } from "../../src/service/errors/estoqueInsuficienteError";
 import { ProdutoJaExisteError } from "../../src/service/errors/produtoJaExisteError";
 import { ProdutoNaoEncontradoError } from "../../src/service/errors/produtoNaoEncontradoError";
-import { EstoqueProduto, Produto, VendaProduto } from "../../src/service/models/produto";
+import { EstoqueProduto, Produto, TipoProduto, VendaProduto } from "../../src/service/models/produto";
 import { db } from "../../src/db/database";
 
 function limparMemoria() {
@@ -39,15 +39,35 @@ describe("cadastrarProduto", () => {
       expect(() => cadastrarProduto(1, 20.0)).toThrow(ProdutoJaExisteError)
    });
 
-   test.each([[1, 0.01], [1, 10.0]])("código: %p, preço: %p, tudo correto", (codigo, preco) => {
+   test.each([[1, 0.01], [1, 10.0]])("código: %p, preço: %p, tudo correto (tipo padrão NORMAL)", (codigo, preco) => {
       const esperado: Produto = {
          codigo: codigo,
          preco: preco,
-         estoque: 0
+         estoque: 0,
+         tipo: TipoProduto.NORMAL
       };
 
       const resultado = cadastrarProduto(codigo, preco);
       expect(resultado).toEqual(esperado);
+   });
+
+   test.each([TipoProduto.NORMAL, TipoProduto.DESTAQUE, TipoProduto.IMPORTADO])(
+      "cadastro com tipo explícito: %p",
+      (tipo) => {
+         const esperado: Produto = {
+            codigo: 1,
+            preco: 50.0,
+            estoque: 0,
+            tipo
+         };
+
+         const resultado = cadastrarProduto(1, 50.0, tipo);
+         expect(resultado).toEqual(esperado);
+      }
+   );
+
+   test.each(["PROMOCAO", "", "normal"])("tipo de produto inválido: %p", (tipoInvalido) => {
+      expect(() => cadastrarProduto(1, 10.0, tipoInvalido)).toThrow(DadosInvalidosError);
    });
 });
 
@@ -172,9 +192,9 @@ describe("vendaProduto", () => {
       limparMemoria();
 
       const produtos: Produto[] = [
-         { codigo: 1, preco: 10.0, estoque: 10 },
-         { codigo: 2, preco: 20.0, estoque: 5 },
-         { codigo: 3, preco: 30.0, estoque: 0 }
+         { codigo: 1, preco: 10.0, estoque: 10, tipo: TipoProduto.NORMAL },
+         { codigo: 2, preco: 20.0, estoque: 5, tipo: TipoProduto.NORMAL },
+         { codigo: 3, preco: 30.0, estoque: 0, tipo: TipoProduto.NORMAL }
       ];
 
       produtos.forEach((produto) => {
@@ -346,5 +366,64 @@ describe("vendaProduto", () => {
       expect(resultado).toEqual(esperado);
       expect(consultarEstoque(1)).toEqual({ codigo: 1, estoque: 5 });
       expect(consultarEstoque(2)).toEqual({ codigo: 2, estoque: 4 });
+   });
+});
+
+describe("reajustarImportados", () => {
+   beforeEach(limparMemoria);
+
+   test("taxa não é número", () => {
+      expect(() => reajustarImportados("10.5" as unknown as number)).toThrow(DadosInvalidosError);
+   });
+
+   test.each([Infinity, -Infinity, NaN, 0, -10])("taxa inválida: %p", (taxa) => {
+      expect(() => reajustarImportados(taxa)).toThrow(DadosInvalidosError);
+   });
+
+   test("retorna lista vazia quando não há produtos importados", () => {
+      cadastrarProduto(1, 100.0, TipoProduto.NORMAL);
+      cadastrarProduto(2, 150.0, TipoProduto.DESTAQUE);
+      reporEstoque(1, 2);
+      reporEstoque(2, 2);
+
+      const resultado = reajustarImportados(10.5);
+      expect(resultado).toEqual([]);
+
+      const venda = vendaProduto([
+         { codigo: 1, quantidade: 1 },
+         { codigo: 2, quantidade: 1 }
+      ]);
+      expect(venda.total).toBe(250.0);
+   });
+
+   test("aplica reajuste percentual apenas nos produtos importados", () => {
+      cadastrarProduto(1, 100.0, TipoProduto.NORMAL);
+      cadastrarProduto(2, 150.0, TipoProduto.DESTAQUE);
+      cadastrarProduto(3, 200.0, TipoProduto.IMPORTADO);
+      cadastrarProduto(4, 100.1, TipoProduto.IMPORTADO);
+
+      reporEstoque(1, 5);
+      reporEstoque(2, 5);
+      reporEstoque(3, 4);
+      reporEstoque(4, 2);
+
+      const resultado = reajustarImportados(10.5);
+
+      expect(resultado).toEqual([
+         { codigo: 3, preco: 221.0, estoque: 4, tipo: TipoProduto.IMPORTADO },
+         { codigo: 4, preco: 110.61, estoque: 2, tipo: TipoProduto.IMPORTADO }
+      ]);
+
+      const vendaNaoImportados = vendaProduto([
+         { codigo: 1, quantidade: 1 },
+         { codigo: 2, quantidade: 1 }
+      ]);
+      expect(vendaNaoImportados.total).toBe(250.0);
+
+      const vendaImportados = vendaProduto([
+         { codigo: 3, quantidade: 1 },
+         { codigo: 4, quantidade: 1 }
+      ]);
+      expect(vendaImportados.total).toBe(331.61);
    });
 });

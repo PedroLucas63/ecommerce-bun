@@ -2,17 +2,22 @@ import { db } from '../db/database';
 import { EstoqueInsuficienteError } from './errors/estoqueInsuficienteError';
 import { ProdutoJaExisteError } from './errors/produtoJaExisteError';
 import { ProdutoNaoEncontradoError } from './errors/produtoNaoEncontradoError';
-import { EstoqueProduto, Item, ItemVenda, Produto, VendaProduto } from './models/produto';
+import { EstoqueProduto, Item, ItemVenda, Produto, VendaProduto, TipoProduto} from './models/produto';
 import {
    validarCodigo,
    validarEAgruparItensVenda,
    validarPreco,
-   validarQuantidade
+   validarQuantidade,
+   validarTipoProduto,
+   validarTaxa
 } from './validators/lojaValidator';
 
-export function cadastrarProduto(codigo: number, preco: number): Produto {
+export function cadastrarProduto(codigo: number, preco: number, tipo: string = TipoProduto.NORMAL): Produto {
    validarCodigo(codigo);
    validarPreco(preco);
+   validarTipoProduto(tipo);
+
+   const novoTipo: TipoProduto = tipo as TipoProduto;
 
    const existente = db
       .query("SELECT codigo FROM produtos WHERE codigo = ?")
@@ -23,14 +28,15 @@ export function cadastrarProduto(codigo: number, preco: number): Produto {
    }
 
    db.run(
-      "INSERT INTO produtos (codigo, preco, estoque) VALUES (?, ?, 0)",
-      [codigo, preco]
+      "INSERT INTO produtos (codigo, preco, estoque, tipo) VALUES (?, ?, 0, ?)",
+      [codigo, preco, novoTipo]
    )
 
    return {
       codigo,
       preco,
-      estoque: 0
+      estoque: 0,
+      tipo: novoTipo
    }
 }
 
@@ -101,6 +107,37 @@ export function vendaProduto(itens: Item[]): VendaProduto {
    return executarVenda(validarEAgruparItensVenda(itens));
 }
 
+export function reajustarImportados(taxa: number): Produto[] {
+   validarTaxa(taxa);
+
+   return executarReajusteImportados(taxa);
+}
+
+const executarReajusteImportados = db.transaction((taxa: number): Produto[] => {
+   const importados = db
+      .query<Produto, [string]>(
+         "SELECT codigo, preco, estoque, tipo FROM produtos WHERE tipo = ?"
+      )
+      .all(TipoProduto.IMPORTADO);
+
+   if (importados.length === 0) {
+      return [];
+   }
+
+   return importados.map((produto) => {
+      const novoPreco = arredondar(produto.preco * (1 + taxa / 100));
+      db.run(
+         "UPDATE produtos SET preco = ? WHERE codigo = ?",
+         [novoPreco, produto.codigo]
+      );
+
+      return {
+         ...produto,
+         preco: novoPreco
+      };
+   });
+});
+
 const executarVenda = db.transaction((itensUnificados: Map<number, number>): VendaProduto => {
    const produtos = buscarProdutosPorCodigos([...itensUnificados.keys()]);
    const venda = calcularVenda(itensUnificados, produtos);
@@ -116,7 +153,7 @@ function buscarProdutosPorCodigos(codigos: number[]): Map<number, Produto> {
    const placeholders = codigos.map(() => "?").join(", ");
    const produtos = db
       .query<Produto, number[]>(
-         `SELECT codigo, preco, estoque FROM produtos WHERE codigo IN (${placeholders})`
+         `SELECT codigo, preco, estoque, tipo FROM produtos WHERE codigo IN (${placeholders})`
       )
       .all(...codigos);
 
@@ -144,6 +181,7 @@ function atualizarEstoques(novosEstoques: Map<number, number>): void {
       [...params, ...codigos]
    );
 }
+
 
 
 function arredondar(valor: number): number {
