@@ -3,7 +3,7 @@ import { TipoProduto } from "../../service/models/produto";
 
 export const cadastrarProdutoSchema = z.object({
    codigo: z.number().int().positive(),
-   preco: z.number(), // BUG: Deveria ser .positive()
+   preco: z.number().positive(),
    tipo: z.enum(TipoProduto).optional(),
 });
 
