@@ -5,6 +5,10 @@ export interface Produto {
    tipo: TipoProduto
 }
 
+export interface ProdutoDestaque extends Produto {
+   pontos: number
+}
+
 export interface EstoqueProduto {
    codigo: number
    estoque: number
@@ -20,6 +24,7 @@ export interface ItemVenda {
    quantidade: number
    subtotal: number
    estoque: number
+   pontos?: number
 }
 
 export interface VendaProduto {
@@ -29,7 +34,7 @@ export interface VendaProduto {
 
 
 export enum TipoProduto {
-   NORMAL    = "NORMAL",
-   DESTAQUE  = "DESTAQUE",
+   NORMAL = "NORMAL",
+   DESTAQUE = "DESTAQUE",
    IMPORTADO = "IMPORTADO"
 }

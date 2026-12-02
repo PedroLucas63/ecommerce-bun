@@ -2,7 +2,7 @@ import { db } from '../db/database';
 import { EstoqueInsuficienteError } from './errors/estoqueInsuficienteError';
 import { ProdutoJaExisteError } from './errors/produtoJaExisteError';
 import { ProdutoNaoEncontradoError } from './errors/produtoNaoEncontradoError';
-import { EstoqueProduto, Item, ItemVenda, Produto, VendaProduto, TipoProduto} from './models/produto';
+import { EstoqueProduto, Item, ItemVenda, Produto, VendaProduto, TipoProduto, ProdutoDestaque } from './models/produto';
 import {
    validarCodigo,
    validarEAgruparItensVenda,
@@ -12,7 +12,22 @@ import {
    validarTaxa
 } from './validators/lojaValidator';
 
-export function cadastrarProduto(codigo: number, preco: number, tipo: string = TipoProduto.NORMAL): Produto {
+const PONTOS_INICIAL_DESTAQUE = 10;
+const VENDAS_POR_PONTO = 10;
+
+interface ProdutoRow {
+   codigo: number
+   preco: number
+   estoque: number
+   tipo: TipoProduto
+   pontos: number | null
+}
+
+export function cadastrarProduto(
+   codigo: number,
+   preco: number,
+   tipo: string = TipoProduto.NORMAL
+): Produto | ProdutoDestaque {
    validarCodigo(codigo);
    validarPreco(preco);
    validarTipoProduto(tipo);
@@ -27,17 +42,60 @@ export function cadastrarProduto(codigo: number, preco: number, tipo: string = T
       throw new ProdutoJaExisteError(codigo);
    }
 
+   const pontos = novoTipo === TipoProduto.DESTAQUE ? PONTOS_INICIAL_DESTAQUE : null;
+
    db.run(
-      "INSERT INTO produtos (codigo, preco, estoque, tipo) VALUES (?, ?, 0, ?)",
-      [codigo, preco, novoTipo]
-   )
+      "INSERT INTO produtos (codigo, preco, estoque, tipo, pontos) VALUES (?, ?, 0, ?, ?)",
+      [codigo, preco, novoTipo, pontos]
+   );
+
+   if (pontos !== null) {
+      return {
+         codigo,
+         preco,
+         estoque: 0,
+         tipo: novoTipo,
+         pontos: pontos
+      };
+   }
 
    return {
       codigo,
       preco,
       estoque: 0,
-      tipo: novoTipo
+      tipo: novoTipo,
+   };
+}
+
+export function consultarProduto(codigo: number): Produto | ProdutoDestaque | null {
+   validarCodigo(codigo);
+
+   const produto = db
+      .query<ProdutoRow, [number]>(
+         "SELECT codigo, preco, estoque, pontos, tipo FROM produtos WHERE codigo = ?"
+      )
+      .get(codigo);
+
+   if (!produto) {
+      return null;
    }
+
+   if (produto.pontos !== null) {
+      return {
+         codigo: produto.codigo,
+         preco: produto.preco,
+         estoque: produto.estoque,
+         tipo: produto.tipo,
+         pontos: produto.pontos
+      };
+   }
+
+   return {
+      codigo: produto.codigo,
+      preco: produto.preco,
+      estoque: produto.estoque,
+      tipo: produto.tipo
+   };
 }
 
 export function reporEstoque(codigo: number, quantidade: number): EstoqueProduto | null {
@@ -142,53 +200,48 @@ const executarVenda = db.transaction((itensUnificados: Map<number, number>): Ven
    const produtos = buscarProdutosPorCodigos([...itensUnificados.keys()]);
    const venda = calcularVenda(itensUnificados, produtos);
 
-   atualizarEstoques(
-      new Map(venda.itens.map((item) => [item.codigo, item.estoque]))
-   );
+   atualizarProdutosVenda(venda.itens);
 
    return venda;
 });
 
-function buscarProdutosPorCodigos(codigos: number[]): Map<number, Produto> {
+function buscarProdutosPorCodigos(codigos: number[]): Map<number, ProdutoRow> {
    const placeholders = codigos.map(() => "?").join(", ");
    const produtos = db
-      .query<Produto, number[]>(
-         `SELECT codigo, preco, estoque, tipo FROM produtos WHERE codigo IN (${placeholders})`
+      .query<ProdutoRow, number[]>(
+         `SELECT codigo, preco, estoque, tipo, pontos FROM produtos WHERE codigo IN (${placeholders})`
       )
       .all(...codigos);
 
    return new Map(produtos.map((p) => [p.codigo, p]));
 }
 
-function calcularVenda(itensUnificados: Map<number, number>, produtos: Map<number, Produto>): VendaProduto {
-   const itens = Array.from(itensUnificados, ([codigo, quantidade]) =>
-      processarItem(produtos.get(codigo), codigo, quantidade)
-   );
+function calcularVenda(itensUnificados: Map<number, number>, produtos: Map<number, ProdutoRow>): VendaProduto {
+   const itens = Array.from(itensUnificados, ([codigo, quantidade]) => {
+      if (!produtos.has(codigo)) {
+         throw new ProdutoNaoEncontradoError(codigo);
+      }
+      const produto = produtos.get(codigo)!;
+      return processarItem(produto, codigo, quantidade);
+   });
 
    const total = arredondar(itens.reduce((acc, item) => acc + item.subtotal, 0));
 
    return { total, itens };
 }
 
-function atualizarEstoques(novosEstoques: Map<number, number>): void {
-   const codigos = Array.from(novosEstoques.keys());
-   const placeholders = codigos.map(() => "?").join(", ");
-   const cases = codigos.map(() => "WHEN ? THEN ?").join(" ");
-   const params = Array.from(novosEstoques.entries()).flat();
-
-   db.run(
-      `UPDATE produtos SET estoque = CASE codigo ${cases} END WHERE codigo IN (${placeholders})`,
-      [...params, ...codigos]
-   );
+function atualizarProdutosVenda(itens: ItemVenda[]): void {
+   const stmt = db.query("UPDATE produtos SET estoque = ?, pontos = ? WHERE codigo = ?");
+   for (const item of itens) {
+      stmt.run(item.estoque, item.pontos ?? null, item.codigo);
+   }
 }
-
-
 
 function arredondar(valor: number): number {
    return Number(valor.toFixed(2));
 }
 
-function processarItem(produto: Produto | undefined, codigo: number, quantidade: number): ItemVenda {
+function processarItem(produto: ProdutoRow, codigo: number, quantidade: number): ItemVenda {
    if (!produto) {
       throw new ProdutoNaoEncontradoError(codigo);
    }
@@ -197,11 +250,17 @@ function processarItem(produto: Produto | undefined, codigo: number, quantidade:
       throw new EstoqueInsuficienteError(codigo);
    }
 
-   return {
+   const itemVenda: ItemVenda = {
       codigo,
       quantidade,
       subtotal: arredondar(produto.preco * quantidade),
       estoque: produto.estoque - quantidade
    };
+
+   if (produto.pontos !== null) {
+      itemVenda.pontos = produto.pontos + Math.floor(quantidade / VENDAS_POR_PONTO);
+   }
+
+   return itemVenda;
 }
 
