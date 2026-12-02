@@ -2,25 +2,37 @@ import { db } from '../db/database';
 import { EstoqueInsuficienteError } from './errors/estoqueInsuficienteError';
 import { ProdutoJaExisteError } from './errors/produtoJaExisteError';
 import { ProdutoNaoEncontradoError } from './errors/produtoNaoEncontradoError';
-import { EstoqueProduto, Item, ItemVenda, Produto, ProdutoDestaque, VendaProduto } from './models/produto';
+import { EstoqueProduto, Item, ItemVenda, Produto, VendaProduto, TipoProduto, ProdutoDestaque } from './models/produto';
 import {
    validarCodigo,
    validarEAgruparItensVenda,
    validarPreco,
-   validarQuantidade
+   validarQuantidade,
+   validarTipoProduto,
+   validarTaxa
 } from './validators/lojaValidator';
 
 const PONTOS_INICIAL_DESTAQUE = 10;
 const VENDAS_POR_PONTO = 10;
 
-interface ProdutoRow extends Produto {
-   pontos: number | null;
+interface ProdutoRow {
+   codigo: number
+   preco: number
+   estoque: number
+   tipo: TipoProduto
+   pontos: number | null
 }
 
-export function cadastrarProduto(codigo: number, preco: number, destaque = false
+export function cadastrarProduto(
+   codigo: number,
+   preco: number,
+   tipo: string = TipoProduto.NORMAL
 ): Produto | ProdutoDestaque {
    validarCodigo(codigo);
    validarPreco(preco);
+   validarTipoProduto(tipo);
+
+   const novoTipo: TipoProduto = tipo as TipoProduto;
 
    const existente = db
       .query("SELECT codigo FROM produtos WHERE codigo = ?")
@@ -30,11 +42,11 @@ export function cadastrarProduto(codigo: number, preco: number, destaque = false
       throw new ProdutoJaExisteError(codigo);
    }
 
-   const pontos = destaque ? PONTOS_INICIAL_DESTAQUE : null;
+   const pontos = novoTipo === TipoProduto.DESTAQUE ? PONTOS_INICIAL_DESTAQUE : null;
 
    db.run(
-      "INSERT INTO produtos (codigo, preco, estoque, pontos) VALUES (?, ?, 0, ?)",
-      [codigo, preco, pontos]
+      "INSERT INTO produtos (codigo, preco, estoque, tipo, pontos) VALUES (?, ?, 0, ?, ?)",
+      [codigo, preco, novoTipo, pontos]
    );
 
    if (pontos !== null) {
@@ -42,6 +54,7 @@ export function cadastrarProduto(codigo: number, preco: number, destaque = false
          codigo,
          preco,
          estoque: 0,
+         tipo: novoTipo,
          pontos: pontos
       };
    }
@@ -49,7 +62,8 @@ export function cadastrarProduto(codigo: number, preco: number, destaque = false
    return {
       codigo,
       preco,
-      estoque: 0
+      estoque: 0,
+      tipo: novoTipo,
    };
 }
 
@@ -58,7 +72,7 @@ export function consultarProduto(codigo: number): Produto | ProdutoDestaque | nu
 
    const produto = db
       .query<ProdutoRow, [number]>(
-         "SELECT codigo, preco, estoque, pontos FROM produtos WHERE codigo = ?"
+         "SELECT codigo, preco, estoque, pontos, tipo FROM produtos WHERE codigo = ?"
       )
       .get(codigo);
 
@@ -71,6 +85,7 @@ export function consultarProduto(codigo: number): Produto | ProdutoDestaque | nu
          codigo: produto.codigo,
          preco: produto.preco,
          estoque: produto.estoque,
+         tipo: produto.tipo,
          pontos: produto.pontos
       };
    }
@@ -78,7 +93,8 @@ export function consultarProduto(codigo: number): Produto | ProdutoDestaque | nu
    return {
       codigo: produto.codigo,
       preco: produto.preco,
-      estoque: produto.estoque
+      estoque: produto.estoque,
+      tipo: produto.tipo
    };
 }
 
@@ -149,6 +165,37 @@ export function vendaProduto(itens: Item[]): VendaProduto {
    return executarVenda(validarEAgruparItensVenda(itens));
 }
 
+export function reajustarImportados(taxa: number): Produto[] {
+   validarTaxa(taxa);
+
+   return executarReajusteImportados(taxa);
+}
+
+const executarReajusteImportados = db.transaction((taxa: number): Produto[] => {
+   const importados = db
+      .query<Produto, [string]>(
+         "SELECT codigo, preco, estoque, tipo FROM produtos WHERE tipo = ?"
+      )
+      .all(TipoProduto.IMPORTADO);
+
+   if (importados.length === 0) {
+      return [];
+   }
+
+   return importados.map((produto) => {
+      const novoPreco = arredondar(produto.preco * (1 + taxa / 100));
+      db.run(
+         "UPDATE produtos SET preco = ? WHERE codigo = ?",
+         [novoPreco, produto.codigo]
+      );
+
+      return {
+         ...produto,
+         preco: novoPreco
+      };
+   });
+});
+
 const executarVenda = db.transaction((itensUnificados: Map<number, number>): VendaProduto => {
    const produtos = buscarProdutosPorCodigos([...itensUnificados.keys()]);
    const venda = calcularVenda(itensUnificados, produtos);
@@ -162,7 +209,7 @@ function buscarProdutosPorCodigos(codigos: number[]): Map<number, ProdutoRow> {
    const placeholders = codigos.map(() => "?").join(", ");
    const produtos = db
       .query<ProdutoRow, number[]>(
-         `SELECT codigo, preco, estoque, pontos FROM produtos WHERE codigo IN (${placeholders})`
+         `SELECT codigo, preco, estoque, tipo, pontos FROM produtos WHERE codigo IN (${placeholders})`
       )
       .all(...codigos);
 
@@ -170,9 +217,13 @@ function buscarProdutosPorCodigos(codigos: number[]): Map<number, ProdutoRow> {
 }
 
 function calcularVenda(itensUnificados: Map<number, number>, produtos: Map<number, ProdutoRow>): VendaProduto {
-   const itens = Array.from(itensUnificados, ([codigo, quantidade]) =>
-      processarItem(produtos.get(codigo), codigo, quantidade)
-   );
+   const itens = Array.from(itensUnificados, ([codigo, quantidade]) => {
+      if (!produtos.has(codigo)) {
+         throw new ProdutoNaoEncontradoError(codigo);
+      }
+      const produto = produtos.get(codigo)!;
+      return processarItem(produto, codigo, quantidade);
+   });
 
    const total = arredondar(itens.reduce((acc, item) => acc + item.subtotal, 0));
 
@@ -186,12 +237,11 @@ function atualizarProdutosVenda(itens: ItemVenda[]): void {
    }
 }
 
-
 function arredondar(valor: number): number {
    return Number(valor.toFixed(2));
 }
 
-function processarItem(produto: ProdutoRow | undefined, codigo: number, quantidade: number): ItemVenda {
+function processarItem(produto: ProdutoRow, codigo: number, quantidade: number): ItemVenda {
    if (!produto) {
       throw new ProdutoNaoEncontradoError(codigo);
    }
