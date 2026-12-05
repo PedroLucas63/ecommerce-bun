@@ -1,5 +1,5 @@
 import { DadosInvalidosError } from "../errors/dadosInvalidosError";
-import { Item } from "../models/produto";
+import { Item, TipoProduto } from "../models/produto";
 
 export function validarCodigo(codigo: number): void {
    if (!Number.isInteger(codigo) || codigo <= 0) {
@@ -41,4 +41,18 @@ export function validarEAgruparItensVenda(itens: Item[]): Map<number, number> {
    }
 
    return itensAgrupados;
+}
+
+export function validarTipoProduto(tipo: string): void {
+   const isValido = Object.values(TipoProduto).includes(tipo as TipoProduto)
+
+   if (!isValido) {
+      throw new DadosInvalidosError("Esse tipo de produto não existe");
+   }
+}
+
+export function validarTaxa(taxa: number): void {
+   if (typeof taxa !== "number" || !Number.isFinite(taxa) || taxa <= 0) {
+      throw new DadosInvalidosError("A taxa do produto deve ser um número positivo.");
+   }
 }

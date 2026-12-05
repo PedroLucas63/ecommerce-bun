@@ -1,7 +1,7 @@
 import { Hono, HonoRequest } from "hono";
 import { z } from "zod";
-import { cadastrarProdutoSchema } from "./schemas/cadastrarProdutoSchema";
-import { cadastrarProduto, consultarEstoque, reporEstoque, diminuirEstoque, vendaProduto } from "../service/lojaService";
+import { cadastrarProdutoSchema, taxaProdutoSchema } from "./schemas/cadastrarProdutoSchema";
+import { cadastrarProduto, consultarEstoque, consultarProduto, reporEstoque, diminuirEstoque, vendaProduto, reajustarImportados } from "../service/lojaService";
 import { ProdutoJaExisteError } from "../service/errors/produtoJaExisteError";
 import { EstoqueInsuficienteError } from "../service/errors/estoqueInsuficienteError";
 import { DadosInvalidosError } from "../service/errors/dadosInvalidosError";
@@ -16,10 +16,23 @@ lojaRoutes.post("/produto", async (c) => {
 
    const produto = cadastrarProduto(
       data.codigo,
-      data.preco
+      data.preco,
+      data.tipo
    );
 
    return c.json(produto, 201);
+});
+
+lojaRoutes.get("/produto/:codigo", async (c) => {
+   const codigoParam = c.req.param("codigo");
+   const codigo = Number(codigoParam);
+
+   const produto = consultarProduto(codigo);
+   if (!produto) {
+      return c.json({ erro: `Produto com código ${codigo} não encontrado.` }, 404);
+   }
+
+   return c.json(produto, 200);
 });
 
 lojaRoutes.post("/venda", async (c) => {
@@ -70,6 +83,15 @@ lojaRoutes.put("/produto/:codigo/entrada", async (c) => {
 
    return c.json(estoqueAtualizado, 200);
 });
+
+lojaRoutes.put("/produto/reajuste", async (c) => {
+   const data = await validarCorpoComSchema(c.req, taxaProdutoSchema);
+
+   const produtosReajustados = reajustarImportados(data.taxa);
+
+   return c.json(produtosReajustados, 200);
+});
+
 
 // Validação de corpo com schema Zod:
 async function validarCorpoComSchema<T>(request: HonoRequest, schema: z.ZodType<T>): Promise<T> {
