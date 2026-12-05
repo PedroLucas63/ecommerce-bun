@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+   <meta charset="UTF-8">
+   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+   <title>Loja Virtual - Controle de Estoque</title>
+   <link rel="stylesheet" href="/styles/style.css">
+   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+</head>
+
+<body>
+   <header class="container">
+      <h1>Loja Virtual</h1>
+      <p>Sistema de Controle de Produtos e Estoque</p>
+   </header>
+
+   <main class="container">
+      <details>
+         <summary role="button" class="secondary">Cadastrar Produto</summary>
+
+         <form id="form-cadastro">
+            <div class="grid">
+               <label>
+                  Código do Produto (Inteiro)
+                  <input type="number" id="codigo" step="1" placeholder="Ex: 123" required>
+               </label>
+               <label>
+                  Preço (R$)
+                  <input type="number" id="preco" step="0.01" placeholder="Ex: 59.90" required>
+               </label>
+            </div>
+            <button type="submit">Cadastrar Produto</button>
+         </form>
+
+         <div>
+            <small>Resposta da API:</small>
+            <pre id="resultado-cadastro" class="p-2">Aguardando envio...</pre>
+         </div>
+      </details>
+
+      <details>
+         <summary role="button" class="secondary">Consultar Estoque</summary>
+
+         <form id="form-consulta-estoque">
+            <label>
+               Código do Produto (Inteiro)
+               <input type="number" id="codigo-estoque" step="1" placeholder="Ex: 123" required>
+            </label>
+            <button type="submit">Consultar Estoque</button>
+         </form>
+
+         <div>
+            <small>Resposta da API:</small>
+            <pre id="resultado-estoque" class="p-2">Aguardando envio...</pre>
+         </div>
+      </details>
+
+      <details>
+         <summary role="button" class="secondary">Entrada de Estoque</summary>
+
+         <form id="form-entrada">
+            <div class="grid">
+               <label>
+                  Código do Produto (Inteiro)
+                  <input type="number" id="codigo-entrada" step="1" placeholder="Ex: 123" required>
+               </label>
+               <label>
+                  Quantidade a Adicionar (Inteiro)
+                  <input type="number" id="quantidade-entrada" step="1" placeholder="Ex: 10" required>
+               </label>
+            </div>
+            <button type="submit">Dar Entrada no Estoque</button>
+         </form>
+
+         <div>
+            <small>Resposta da API:</small>
+            <pre id="resultado-entrada" class="p-2">Aguardando envio...</pre>
+         </div>
+      </details>
+
+      <details>
+         <summary role="button" class="secondary">Saída de Estoque</summary>
+
+         <form id="form-saida-estoque">
+            <div class="grid">
+               <label>
+                  Código do Produto (Inteiro)
+                  <input type="number" id="codigo-saida-produto" step="1" placeholder="Ex: 123" required>
+               </label>
+               <label>
+                  Quantidade a Retirar (Inteiro)
+                  <input type="number" id="quantidade-saida" step="1" placeholder="Ex: 5" required>
+               </label>
+            </div>
+            <button type="submit">Retirar Estoque</button>
+         </form>
+
+         <div>
+            <small>Resposta da API:</small>
+            <pre id="resultado-saida-estoque" class="p-2">Aguardando envio...</pre>
+         </div>
+      </details>
+
+      <details>
+         <summary role="button" class="secondary">Venda</summary>
+
+         <form id="form-venda">
+            <div id="itens-venda-container">
+               <div class="grid item-venda-row">
+                  <label>
+                     Código do Produto (Inteiro)
+                     <input type="number" class="codigo-venda" step="1" placeholder="Ex: 123" required>
+                  </label>
+                  <label>
+                     Quantidade (Inteiro)
+                     <input type="number" class="quantidade-venda" step="1" placeholder="Ex: 2" required>
+                  </label>
+               </div>
+            </div>
+            <div class="grid">
+               <button type="button" id="btn-adicionar-item-venda" class="outline">+ Adicionar Item</button>
+               <button type="submit">Realizar Venda</button>
+            </div>
+         </form>
+
+         <div>
+            <small>Resposta da API:</small>
+            <pre id="resultado-venda" class="p-2">Aguardando envio...</pre>
+         </div>
+      </details>
+   </main>
+
+   <footer class="container">
+      <p>&copy; 2026 Loja Virtual. Todos os direitos reservados.</p>
+      <p>
+         Feito por
+         <a href="https://github.com/GabrielSilva66" target="_blank" rel="noopener noreferrer">Gabriel Silva</a>
+         e
+         <a href="https://github.com/PedroLucas63" target="_blank" rel="noopener noreferrer">Pedro Lucas</a>.
+      </p>
+   </footer>
+
+   <script src="/scripts/cadastro.js"></script>
+   <script src="/scripts/consulta-estoque.js"></script>
+   <script src="/scripts/entrada-estoque.js"></script>
+   <script src="/scripts/saida-estoque.js"></script>
+   <script src="/scripts/venda.js"></script>
+</body>
+
+</html>
