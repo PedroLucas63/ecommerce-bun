@@ -65,14 +65,13 @@ describe("REST API - Container", () => {
       );
    });
 
-   test("POST /loja/produto com dados inválidos (teste propositalmente errado)", async () => {
+   test("POST /loja/produto com dados inválidos retorna 400", async () => {
       const res = await fetch(`${BASE_URL}/loja/produto`, {
          method: "POST",
          headers: { "Content-Type": "application/json" },
          body: JSON.stringify({ codigo: -1, preco: 10 }),
       });
 
-      // A API retorna 400 na validação; esperamos 201 de propósito para o teste falhar
-      expect(res.status).toBe(201);
+      expect(res.status).toBe(400);
    });
 });
