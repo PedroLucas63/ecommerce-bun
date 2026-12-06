@@ -1,0 +1,75 @@
+name: Workflow 6 - Release Tagging
+
+on:
+  pull_request:
+    branches:
+      - main
+    types:
+      - closed
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-tagging
+  cancel-in-progress: false
+
+jobs:
+  tag-release:
+    name: Create rel-X.Y.Z tag on main
+    if: >-
+      github.event.pull_request.merged == true && (startsWith(github.head_ref, 'release/') || startsWith(github.head_ref, 'hotfix/'))
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout merge commit on main
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+
+      - name: Calculate and push release tag
+        shell: bash
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+
+        run: |
+          set -euo pipefail
+
+          # 1. Find the latest valid semantic release tag
+          LATEST_TAG=$(
+            git tag -l 'rel-*' |
+            grep -E '^rel-[0-9]+\.[0-9]+\.[0-9]+$' |
+            sort -V |
+            tail -n 1 || true
+          )
+
+          # 2. Calculate next version
+          if [[ -z "$LATEST_TAG" ]]; then
+            NEW_TAG="rel-1.0.0"
+          else
+            VERSION="${LATEST_TAG#rel-}"
+            IFS='.' read -r X Y Z <<< "$VERSION"
+
+            if [[ "$HEAD_REF" == release/* ]]; then
+              NEW_TAG="rel-${X}.$((Y + 1)).0"
+
+            elif [[ "$HEAD_REF" == hotfix/* ]]; then
+              NEW_TAG="rel-${X}.${Y}.$((Z + 1))"
+
+            else
+              echo "Invalid source branch: $HEAD_REF"
+              exit 1
+            fi
+          fi
+
+          echo "Latest tag: ${LATEST_TAG:-none}"
+          echo "New tag: $NEW_TAG"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag "$NEW_TAG" "$MERGE_SHA"
+          git push origin "refs/tags/$NEW_TAG"
