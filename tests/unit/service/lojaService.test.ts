@@ -1,11 +1,11 @@
 import { expect, test, describe, beforeEach } from "bun:test";
-import { cadastrarProduto, consultarEstoque, diminuirEstoque, reporEstoque, vendaProduto } from "../../src/service/lojaService";
-import { DadosInvalidosError } from "../../src/service/errors/dadosInvalidosError";
-import { EstoqueInsuficienteError } from "../../src/service/errors/estoqueInsuficienteError";
-import { ProdutoJaExisteError } from "../../src/service/errors/produtoJaExisteError";
-import { ProdutoNaoEncontradoError } from "../../src/service/errors/produtoNaoEncontradoError";
-import { EstoqueProduto, Produto, VendaProduto } from "../../src/service/models/produto";
-import { db } from "../../src/db/database";
+import { cadastrarProduto, consultarEstoque, diminuirEstoque, reporEstoque, vendaProduto } from "@/src/service/lojaService";
+import { DadosInvalidosError } from "@/src/service/errors/dadosInvalidosError";
+import { EstoqueInsuficienteError } from "@/src/service/errors/estoqueInsuficienteError";
+import { ProdutoJaExisteError } from "@/src/service/errors/produtoJaExisteError";
+import { ProdutoNaoEncontradoError } from "@/src/service/errors/produtoNaoEncontradoError";
+import { EstoqueProduto, Produto, VendaProduto } from "@/src/service/models/produto";
+import { db } from "@/src/db/database";
 
 function limparMemoria() {
    db.run("DELETE FROM produtos");
