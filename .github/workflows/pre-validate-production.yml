@@ -32,7 +32,7 @@ jobs:
         run: bun run build
 
       - name: Run unit tests
-        run: bun test tests/service
+        run: bun test tests/unit
 
       - name: Build docker image
         run: docker build -t ecommerce-bun:latest .
@@ -51,7 +51,7 @@ jobs:
       - name: Run REST API tests
         env:
           API_URL: http://localhost:3000
-        run: bun test tests/api
+        run: bun test tests/e2e
 
       - name: Stop docker image
         if: always()
