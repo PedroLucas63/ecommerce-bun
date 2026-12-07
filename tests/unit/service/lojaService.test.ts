@@ -4,7 +4,7 @@ import { DadosInvalidosError } from "@/src/service/errors/dadosInvalidosError";
 import { EstoqueInsuficienteError } from "@/src/service/errors/estoqueInsuficienteError";
 import { ProdutoJaExisteError } from "@/src/service/errors/produtoJaExisteError";
 import { ProdutoNaoEncontradoError } from "@/src/service/errors/produtoNaoEncontradoError";
-import { EstoqueProduto, Produto, VendaProduto } from "@/src/service/models/produto";
+import { EstoqueProduto, Produto, TipoProduto, VendaProduto } from "@/src/service/models/produto";
 import { db } from "@/src/db/database";
 
 function limparMemoria() {
@@ -43,7 +43,8 @@ describe("cadastrarProduto", () => {
       const esperado: Produto = {
          codigo: codigo,
          preco: preco,
-         estoque: 0
+         estoque: 0,
+         tipo: TipoProduto.NORMAL
       };
 
       const resultado = cadastrarProduto(codigo, preco);
@@ -172,9 +173,9 @@ describe("vendaProduto", () => {
       limparMemoria();
 
       const produtos: Produto[] = [
-         { codigo: 1, preco: 10.0, estoque: 10 },
-         { codigo: 2, preco: 20.0, estoque: 5 },
-         { codigo: 3, preco: 30.0, estoque: 0 }
+         { codigo: 1, preco: 10.0, estoque: 10, tipo: TipoProduto.NORMAL },
+         { codigo: 2, preco: 20.0, estoque: 5, tipo: TipoProduto.NORMAL },
+         { codigo: 3, preco: 30.0, estoque: 0, tipo: TipoProduto.NORMAL }
       ];
 
       produtos.forEach((produto) => {
