@@ -17,7 +17,25 @@ describe("REST API - Container", () => {
          body: JSON.stringify(produto),
       });
       expect(res.status).toBe(201);
-      expect(await res.json()).toEqual({ ...produto, estoque: 0 });
+      expect(await res.json()).toEqual({ ...produto, estoque: 0, tipo: "NORMAL" });
+   });
+
+   test("POST /loja/produto cria produto com estoque opcional", async () => {
+      const produto = { codigo: 2, preco: 25.0, estoque: 10 };
+
+      const res = await fetch(`${BASE_URL}/loja/produto`, {
+         method: "POST",
+         headers: { "Content-Type": "application/json" },
+         body: JSON.stringify(produto),
+      });
+      expect(res.status).toBe(201);
+      expect(await res.json()).toEqual({ ...produto, tipo: "NORMAL" });
+
+      const estoqueRes = await fetch(`${BASE_URL}/loja/produto/2/estoque`, {
+         method: "GET"
+      });
+      expect(estoqueRes.status).toBe(200);
+      expect(await estoqueRes.json()).toEqual({ codigo: 2, estoque: 10 });
    });
 
    test("GET /loja/produto/:codigo/estoque retorna estoque do produto", async () => {
@@ -70,6 +88,16 @@ describe("REST API - Container", () => {
          method: "POST",
          headers: { "Content-Type": "application/json" },
          body: JSON.stringify({ codigo: -1, preco: 10 }),
+      });
+
+      expect(res.status).toBe(400);
+   });
+
+   test("POST /loja/produto com estoque negativo retorna 400", async () => {
+      const res = await fetch(`${BASE_URL}/loja/produto`, {
+         method: "POST",
+         headers: { "Content-Type": "application/json" },
+         body: JSON.stringify({ codigo: 3, preco: 10, estoque: -1 }),
       });
 
       expect(res.status).toBe(400);

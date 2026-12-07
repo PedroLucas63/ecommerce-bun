@@ -1,10 +1,18 @@
 import { expect, test, describe, beforeEach } from "bun:test";
-import { cadastrarProduto, consultarEstoque, diminuirEstoque, reporEstoque, vendaProduto } from "@/src/service/lojaService";
+import {
+   cadastrarProduto,
+   consultarEstoque,
+   consultarProduto,
+   diminuirEstoque,
+   reajustarImportados,
+   reporEstoque,
+   vendaProduto
+} from "@/src/service/lojaService";
 import { DadosInvalidosError } from "@/src/service/errors/dadosInvalidosError";
 import { EstoqueInsuficienteError } from "@/src/service/errors/estoqueInsuficienteError";
 import { ProdutoJaExisteError } from "@/src/service/errors/produtoJaExisteError";
 import { ProdutoNaoEncontradoError } from "@/src/service/errors/produtoNaoEncontradoError";
-import { EstoqueProduto, Produto, TipoProduto, VendaProduto } from "@/src/service/models/produto";
+import { EstoqueProduto, Produto, ProdutoDestaque, TipoProduto, VendaProduto } from "@/src/service/models/produto";
 import { db } from "@/src/db/database";
 
 function limparMemoria() {
@@ -15,31 +23,43 @@ describe("cadastrarProduto", () => {
    beforeEach(limparMemoria);
 
    test("código não inteiro", () => {
-      expect(() => cadastrarProduto(1.1, 10.0)).toThrow(DadosInvalidosError)
+      expect(() => cadastrarProduto(1.1, 10.0)).toThrow(DadosInvalidosError);
    });
 
    test.each([-1, 0])("código não positivo: %p", (c) => {
-      expect(() => cadastrarProduto(c, 10.0)).toThrow(DadosInvalidosError)
+      expect(() => cadastrarProduto(c, 10.0)).toThrow(DadosInvalidosError);
    });
 
    test("preço não é número", () => {
-      expect(() => cadastrarProduto(1, "10" as unknown as number)).toThrow(DadosInvalidosError)
+      expect(() => cadastrarProduto(1, "10" as unknown as number)).toThrow(DadosInvalidosError);
    });
 
    test.each([Infinity, -Infinity])("preço não finito: %p", (p) => {
-      expect(() => cadastrarProduto(1, p)).toThrow(DadosInvalidosError)
+      expect(() => cadastrarProduto(1, p)).toThrow(DadosInvalidosError);
    });
 
    test.each([-1, -0.01])("preço negativo: %p", (p) => {
-      expect(() => cadastrarProduto(1, p)).toThrow(DadosInvalidosError)
+      expect(() => cadastrarProduto(1, p)).toThrow(DadosInvalidosError);
+   });
+
+   test.each([1.5, 10.1])("estoque não inteiro: %p", (e) => {
+      expect(() => cadastrarProduto(1, 10.0, e)).toThrow(DadosInvalidosError);
+   });
+
+   test.each([Infinity, -Infinity, NaN])("estoque não finito: %p", (e) => {
+      expect(() => cadastrarProduto(1, 10.0, e)).toThrow(DadosInvalidosError);
+   });
+
+   test.each([-1, -10])("estoque negativo: %p", (e) => {
+      expect(() => cadastrarProduto(1, 10.0, e)).toThrow(DadosInvalidosError);
    });
 
    test("código já existente", () => {
       cadastrarProduto(1, 10.0);
-      expect(() => cadastrarProduto(1, 20.0)).toThrow(ProdutoJaExisteError)
+      expect(() => cadastrarProduto(1, 20.0)).toThrow(ProdutoJaExisteError);
    });
 
-   test.each([[1, 0], [1, 10.0]])("código: %p, preço: %p, tudo correto", (codigo, preco) => {
+   test.each([[1, 0], [1, 0.01], [1, 10.0]])("código: %p, preço: %p, tudo correto (tipo padrão NORMAL)", (codigo, preco) => {
       const esperado: Produto = {
          codigo: codigo,
          preco: preco,
@@ -50,25 +70,87 @@ describe("cadastrarProduto", () => {
       const resultado = cadastrarProduto(codigo, preco);
       expect(resultado).toEqual(esperado);
    });
+
+   test.each([0, 1, 15])("cadastro com estoque opcional informado: %p", (estoque) => {
+      const esperado: Produto = {
+         codigo: 1,
+         preco: 10.0,
+         estoque,
+         tipo: TipoProduto.NORMAL
+      };
+
+      const resultado = cadastrarProduto(1, 10.0, estoque);
+      expect(resultado).toEqual(esperado);
+      expect(consultarEstoque(1)).toEqual({ codigo: 1, estoque });
+   });
+
+   test("cadastro com estoque opcional e tipo DESTAQUE", () => {
+      const esperado: ProdutoDestaque = {
+         codigo: 1,
+         preco: 50.0,
+         estoque: 12,
+         tipo: TipoProduto.DESTAQUE,
+         pontos: 10
+      };
+
+      const resultado = cadastrarProduto(1, 50.0, 12, TipoProduto.DESTAQUE);
+      expect(resultado).toEqual(esperado);
+      expect(consultarProduto(1)).toEqual(esperado);
+   });
+
+   test.each([TipoProduto.NORMAL, TipoProduto.IMPORTADO])(
+      "cadastro com tipo explícito: %p",
+      (tipo) => {
+         const esperado: Produto = {
+            codigo: 1,
+            preco: 50.0,
+            estoque: 0,
+            tipo,
+         };
+
+         const resultado = cadastrarProduto(1, 50.0, 0, tipo);
+         expect(resultado).toEqual(esperado);
+      }
+   );
+
+   test.each([TipoProduto.DESTAQUE])(
+      "cadastro com tipo explícito: %p",
+      (tipo) => {
+         const esperado: ProdutoDestaque = {
+            codigo: 1,
+            preco: 50.0,
+            estoque: 0,
+            tipo,
+            pontos: 10
+         };
+
+         const resultado = cadastrarProduto(1, 50.0, 0, tipo);
+         expect(resultado).toEqual(esperado);
+      }
+   );
+
+   test.each(["PROMOCAO", "", "normal"])("tipo de produto inválido: %p", (tipoInvalido) => {
+      expect(() => cadastrarProduto(1, 10.0, 0, tipoInvalido)).toThrow(DadosInvalidosError);
+   });
 });
 
 describe("reporEstoque", () => {
    beforeEach(limparMemoria);
 
    test("código não inteiro", () => {
-      expect(() => reporEstoque(1.1, 10.0)).toThrow(DadosInvalidosError)
+      expect(() => reporEstoque(1.1, 10.0)).toThrow(DadosInvalidosError);
    });
 
    test.each([-1, 0])("código não positivo: %p", (c) => {
-      expect(() => reporEstoque(c, 10.0)).toThrow(DadosInvalidosError)
+      expect(() => reporEstoque(c, 10.0)).toThrow(DadosInvalidosError);
    });
 
    test("quantidade não inteiro", () => {
-      expect(() => reporEstoque(1, 10.1)).toThrow(DadosInvalidosError)
+      expect(() => reporEstoque(1, 10.1)).toThrow(DadosInvalidosError);
    });
 
    test.each([-1, 0])("quantidade não positiva: %p", (q) => {
-      expect(() => reporEstoque(1, q)).toThrow(DadosInvalidosError)
+      expect(() => reporEstoque(1, q)).toThrow(DadosInvalidosError);
    });
 
    test("produto não existe", () => {
@@ -92,23 +174,23 @@ describe("diminuirEstoque", () => {
    beforeEach(limparMemoria);
 
    test("código não inteiro", () => {
-      expect(() => diminuirEstoque(1.1, 10.0)).toThrow(DadosInvalidosError)
+      expect(() => diminuirEstoque(1.1, 10.0)).toThrow(DadosInvalidosError);
    });
 
    test.each([-1, 0])("código não positivo: %p", (c) => {
-      expect(() => diminuirEstoque(c, 10.0)).toThrow(DadosInvalidosError)
+      expect(() => diminuirEstoque(c, 10.0)).toThrow(DadosInvalidosError);
    });
 
    test("quantidade não inteiro", () => {
-      expect(() => diminuirEstoque(1, 10.1)).toThrow(DadosInvalidosError)
+      expect(() => diminuirEstoque(1, 10.1)).toThrow(DadosInvalidosError);
    });
 
    test.each([Infinity, -Infinity])("quantidade não finito: %p", (q) => {
-      expect(() => diminuirEstoque(1, q)).toThrow(DadosInvalidosError)
+      expect(() => diminuirEstoque(1, q)).toThrow(DadosInvalidosError);
    });
 
    test.each([-1, 0])("quantidade não positiva: %p", (q) => {
-      expect(() => diminuirEstoque(1, q)).toThrow(DadosInvalidosError)
+      expect(() => diminuirEstoque(1, q)).toThrow(DadosInvalidosError);
    });
 
    test("produto não existe", () => {
@@ -142,13 +224,12 @@ describe("consultarEstoque", () => {
    beforeEach(limparMemoria);
 
    test("código não inteiro", () => {
-      expect(() => consultarEstoque(1.1)).toThrow(DadosInvalidosError)
+      expect(() => consultarEstoque(1.1)).toThrow(DadosInvalidosError);
    });
 
    test.each([-1, 0])("código não positivo: %p", (c) => {
-      expect(() => consultarEstoque(c)).toThrow(DadosInvalidosError)
+      expect(() => consultarEstoque(c)).toThrow(DadosInvalidosError);
    });
-
 
    test("produto não existe", () => {
       const resultado = consultarEstoque(1);
@@ -347,5 +428,156 @@ describe("vendaProduto", () => {
       expect(resultado).toEqual(esperado);
       expect(consultarEstoque(1)).toEqual({ codigo: 1, estoque: 5 });
       expect(consultarEstoque(2)).toEqual({ codigo: 2, estoque: 4 });
+   });
+});
+
+describe("reajustarImportados", () => {
+   beforeEach(limparMemoria);
+
+   test("taxa não é número", () => {
+      expect(() => reajustarImportados("10.5" as unknown as number)).toThrow(DadosInvalidosError);
+   });
+
+   test.each([Infinity, -Infinity, NaN, 0, -10])("taxa inválida: %p", (taxa) => {
+      expect(() => reajustarImportados(taxa)).toThrow(DadosInvalidosError);
+   });
+
+   test("retorna lista vazia quando não há produtos importados", () => {
+      cadastrarProduto(1, 100.0, 0, TipoProduto.NORMAL);
+      cadastrarProduto(2, 150.0, 0, TipoProduto.DESTAQUE);
+      reporEstoque(1, 2);
+      reporEstoque(2, 2);
+
+      const resultado = reajustarImportados(10.5);
+      expect(resultado).toEqual([]);
+
+      const venda = vendaProduto([
+         { codigo: 1, quantidade: 1 },
+         { codigo: 2, quantidade: 1 }
+      ]);
+      expect(venda.total).toBe(250.0);
+   });
+
+   test("aplica reajuste percentual apenas nos produtos importados", () => {
+      cadastrarProduto(1, 100.0, 0, TipoProduto.NORMAL);
+      cadastrarProduto(2, 150.0, 0, TipoProduto.DESTAQUE);
+      cadastrarProduto(3, 200.0, 0, TipoProduto.IMPORTADO);
+      cadastrarProduto(4, 100.1, 0, TipoProduto.IMPORTADO);
+
+      reporEstoque(1, 5);
+      reporEstoque(2, 5);
+      reporEstoque(3, 4);
+      reporEstoque(4, 2);
+
+      const resultado = reajustarImportados(10.5);
+
+      expect(resultado).toEqual([
+         { codigo: 3, preco: 221.0, estoque: 4, tipo: TipoProduto.IMPORTADO },
+         { codigo: 4, preco: 110.61, estoque: 2, tipo: TipoProduto.IMPORTADO }
+      ]);
+
+      const vendaNaoImportados = vendaProduto([
+         { codigo: 1, quantidade: 1 },
+         { codigo: 2, quantidade: 1 }
+      ]);
+      expect(vendaNaoImportados.total).toBe(250.0);
+
+      const vendaImportados = vendaProduto([
+         { codigo: 3, quantidade: 1 },
+         { codigo: 4, quantidade: 1 }
+      ]);
+      expect(vendaImportados.total).toBe(331.61);
+   });
+});
+
+describe("Produto Destaque", () => {
+   beforeEach(limparMemoria);
+
+   test("produto destaque começa com 10 pontos de pontos", () => {
+      const esperado: ProdutoDestaque = {
+         codigo: 1,
+         preco: 25.0,
+         estoque: 0,
+         tipo: TipoProduto.DESTAQUE,
+         pontos: 10
+      };
+
+      const resultado = cadastrarProduto(1, 25.0, 0, TipoProduto.DESTAQUE);
+      expect(resultado).toEqual(esperado);
+      expect(consultarProduto(1)).toEqual(esperado);
+   });
+
+   test("venda de menos de 10 unidades não altera pontos", () => {
+      cadastrarProduto(1, 10.0, 0, TipoProduto.DESTAQUE);
+      reporEstoque(1, 20);
+
+      const venda = vendaProduto([{ codigo: 1, quantidade: 9 }]);
+      expect(venda.itens[0]?.pontos).toBe(10);
+      expect(consultarProduto(1)).toEqual({
+         codigo: 1,
+         preco: 10.0,
+         estoque: 11,
+         tipo: TipoProduto.DESTAQUE,
+         pontos: 10
+      });
+   });
+
+   test("venda de 54 unidades ganha 5 pontos de pontos", () => {
+      cadastrarProduto(1, 10.0, 0, TipoProduto.DESTAQUE);
+      reporEstoque(1, 60);
+
+      const venda = vendaProduto([{ codigo: 1, quantidade: 54 }]);
+      expect(venda.itens[0]).toEqual({
+         codigo: 1,
+         quantidade: 54,
+         subtotal: 540.0,
+         estoque: 6,
+         pontos: 15
+      });
+      expect(consultarProduto(1)).toEqual({
+         codigo: 1,
+         preco: 10.0,
+         estoque: 6,
+         tipo: TipoProduto.DESTAQUE,
+         pontos: 15
+      });
+   });
+
+   test("múltiplas vendas acumulam pontos de pontos corretamente", () => {
+      cadastrarProduto(1, 10.0, 0, TipoProduto.DESTAQUE);
+      reporEstoque(1, 100);
+
+      vendaProduto([{ codigo: 1, quantidade: 10 }]);
+      expect((consultarProduto(1) as ProdutoDestaque).pontos).toBe(11);
+
+      vendaProduto([{ codigo: 1, quantidade: 25 }]);
+      expect((consultarProduto(1) as ProdutoDestaque).pontos).toBe(13);
+   });
+
+   test("itens repetidos na mesma venda são somados antes do cálculo de pontos", () => {
+      cadastrarProduto(1, 10.0, 0, TipoProduto.DESTAQUE);
+      reporEstoque(1, 20);
+
+      const venda = vendaProduto([
+         { codigo: 1, quantidade: 6 },
+         { codigo: 1, quantidade: 4 }
+      ]);
+
+      expect(venda.itens[0]?.pontos).toBe(11);
+      expect((consultarProduto(1) as ProdutoDestaque).pontos).toBe(11);
+   });
+
+   test("venda com erro não altera pontos do produto destaque", () => {
+      cadastrarProduto(1, 10.0, 0, TipoProduto.DESTAQUE);
+      reporEstoque(1, 20);
+
+      expect(() =>
+         vendaProduto([
+            { codigo: 1, quantidade: 10 },
+            { codigo: 99, quantidade: 1 }
+         ])
+      ).toThrow(ProdutoNaoEncontradoError);
+
+      expect((consultarProduto(1) as ProdutoDestaque).pontos).toBe(10);
    });
 });
