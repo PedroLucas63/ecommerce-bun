@@ -8,6 +8,7 @@ import { DadosInvalidosError } from "../service/errors/dadosInvalidosError";
 import { ProdutoNaoEncontradoError } from "../service/errors/produtoNaoEncontradoError";
 import { atualizarEstoqueSchema } from "./schemas/atualizarEstoqueSchema";
 import { vendaProdutoSchema } from "./schemas/vendaProdutoSchema";
+import { TipoProduto } from "../service/models/produto";
 
 export const lojaRoutes = new Hono();
 
@@ -17,7 +18,8 @@ lojaRoutes.post("/produto", async (c) => {
    const produto = cadastrarProduto(
       data.codigo,
       data.preco,
-      data.tipo
+      data.estoque ?? 0,
+      data.tipo ?? TipoProduto.NORMAL
    );
 
    return c.json(produto, 201);

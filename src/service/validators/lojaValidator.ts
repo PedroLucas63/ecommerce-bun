@@ -13,6 +13,15 @@ export function validarPreco(preco: number): void {
    }
 }
 
+export function validarEstoqueInicial(
+   estoque: number,
+   mensagem = "O estoque do produto deve ser um número inteiro não negativo."
+): void {
+   if (!Number.isInteger(estoque) || estoque < 0) {
+      throw new DadosInvalidosError(mensagem);
+   }
+}
+
 export function validarQuantidade(
    quantidade: number,
    mensagem = "A quantidade deve ser um número inteiro positivo."

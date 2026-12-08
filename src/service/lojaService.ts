@@ -9,7 +9,8 @@ import {
    validarPreco,
    validarQuantidade,
    validarTipoProduto,
-   validarTaxa
+   validarTaxa,
+   validarEstoqueInicial
 } from './validators/lojaValidator';
 
 const PONTOS_INICIAL_DESTAQUE = 10;
@@ -26,11 +27,13 @@ interface ProdutoRow {
 export function cadastrarProduto(
    codigo: number,
    preco: number,
-   tipo: string = TipoProduto.NORMAL
+   estoque: number = 0,
+   tipo: string = TipoProduto.NORMAL,
 ): Produto | ProdutoDestaque {
    validarCodigo(codigo);
    validarPreco(preco);
    validarTipoProduto(tipo);
+   validarEstoqueInicial(estoque);
 
    const novoTipo: TipoProduto = tipo as TipoProduto;
 
@@ -45,15 +48,15 @@ export function cadastrarProduto(
    const pontos = novoTipo === TipoProduto.DESTAQUE ? PONTOS_INICIAL_DESTAQUE : null;
 
    db.run(
-      "INSERT INTO produtos (codigo, preco, estoque, tipo, pontos) VALUES (?, ?, 0, ?, ?)",
-      [codigo, preco, novoTipo, pontos]
+      "INSERT INTO produtos (codigo, preco, estoque, tipo, pontos) VALUES (?, ?, ?, ?, ?)",
+      [codigo, preco, estoque, novoTipo, pontos]
    );
 
    if (pontos !== null) {
       return {
          codigo,
          preco,
-         estoque: 0,
+         estoque,
          tipo: novoTipo,
          pontos: pontos
       };
@@ -62,7 +65,7 @@ export function cadastrarProduto(
    return {
       codigo,
       preco,
-      estoque: 0,
+      estoque,
       tipo: novoTipo,
    };
 }
